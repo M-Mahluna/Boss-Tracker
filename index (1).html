@@ -1,0 +1,2243 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mahluna – Boss Tracker</title>
+
+<style>
+:root {
+  --gold: #e6b800;
+  --gold-dim: #a07c00;
+  --gold-bright: #ffd86b;
+  --blood: #8b0000;
+  --ash: #c0b090;
+  --dark: #080808;
+  --dark2: #111010;
+  --panel: rgba(12,10,8,0.92);
+}
+
+*{ box-sizing: border-box; margin:0; padding:0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--dark);
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ═══════════════════════════════════════
+   BACKGROUND LAYERS
+═══════════════════════════════════════ */
+
+#bg-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Deep background gradient */
+#bg-scene::before {
+  content:'';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 30%, rgba(60,30,0,0.4) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 40% at 80% 80%, rgba(100,10,10,0.2) 0%, transparent 60%),
+    linear-gradient(170deg, #0a0806 0%, #0d0b08 40%, #08060a 100%);
+}
+
+/* Elden Ring style fog/rune layers */
+.bg-rune {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(230,184,0,0.04);
+  animation: runeRotate linear infinite;
+}
+.bg-rune:nth-child(1){ width:900px; height:900px; top:50%; left:50%; transform:translate(-50%,-50%); animation-duration:80s; }
+.bg-rune:nth-child(2){ width:650px; height:650px; top:50%; left:50%; transform:translate(-50%,-50%); border-color:rgba(230,184,0,0.06); animation-duration:55s; animation-direction:reverse; }
+.bg-rune:nth-child(3){ width:400px; height:400px; top:50%; left:50%; transform:translate(-50%,-50%); border-color:rgba(230,184,0,0.08); animation-duration:35s; }
+
+@keyframes runeRotate {
+  from { transform: translate(-50%,-50%) rotate(0deg); }
+  to   { transform: translate(-50%,-50%) rotate(360deg); }
+}
+
+/* Particle embers */
+.ember {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--gold);
+  opacity: 0;
+  animation: emberFloat linear infinite;
+}
+
+@keyframes emberFloat {
+  0%   { transform: translateY(100vh) translateX(0); opacity: 0; }
+  10%  { opacity: 0.8; }
+  90%  { opacity: 0.3; }
+  100% { transform: translateY(-20px) translateX(var(--drift)); opacity: 0; }
+}
+
+/* 3D perspective background image (Elden Ring style art using CSS shapes) */
+#bg-world {
+  position: absolute;
+  inset: 0;
+  perspective: 600px;
+}
+
+.bg-mountain {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  opacity: 0.06;
+  filter: blur(1px);
+  transform-origin: bottom center;
+  transform: rotateX(8deg);
+}
+
+.bg-mountain:nth-child(1){
+  left: 5%;
+  border-width: 0 180px 320px 180px;
+  border-color: transparent transparent #e6b800 transparent;
+}
+.bg-mountain:nth-child(2){
+  left: 20%;
+  border-width: 0 260px 480px 260px;
+  border-color: transparent transparent #c8a000 transparent;
+  opacity: 0.05;
+}
+.bg-mountain:nth-child(3){
+  right: 10%;
+  border-width: 0 200px 380px 200px;
+  border-color: transparent transparent #e6b800 transparent;
+}
+.bg-mountain:nth-child(4){
+  right: 28%;
+  border-width: 0 300px 550px 300px;
+  border-color: transparent transparent #b09000 transparent;
+  opacity: 0.04;
+}
+
+/* Erdtree-inspired golden light beam */
+.bg-beam {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 60%;
+  background: linear-gradient(180deg, rgba(230,184,0,0.12) 0%, transparent 100%);
+  filter: blur(8px);
+  animation: beamPulse 4s ease-in-out infinite;
+}
+.bg-beam::after {
+  content:'';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80px;
+  height: 300px;
+  background: radial-gradient(ellipse 40px 150px at center top, rgba(230,184,0,0.08) 0%, transparent 70%);
+  filter: blur(15px);
+}
+
+@keyframes beamPulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* Grain overlay */
+#grain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 256px 256px;
+}
+
+/* ═══════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════ */
+
+#page-wrapper {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding: 0 40px;
+  min-height: 100vh;
+}
+
+.container {
+  width: 100%;
+  max-width: 1040px;
+  margin: 60px 0 40px;
+  padding: 40px 36px;
+  background: var(--panel);
+  border-radius: 4px;
+  border: 1px solid rgba(230,184,0,0.12);
+  box-shadow:
+    0 0 80px rgba(0,0,0,0.9),
+    0 0 0 1px rgba(230,184,0,0.04) inset;
+  backdrop-filter: blur(8px);
+  text-align: center;
+}
+
+
+
+/* ═══════════════════════════════════════
+   HERO TITLE
+═══════════════════════════════════════ */
+
+.hero-title-wrap {
+  position: relative;
+  margin-bottom: 8px;
+  padding-bottom: 24px;
+}
+
+.hero-eyebrow {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.35em;
+  color: var(--gold-dim);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  opacity: 0.7;
+}
+
+.hero-name {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: clamp(2.4rem, 5vw, 3.8rem);
+  font-weight: 900;
+  color: var(--gold-bright);
+  line-height: 1;
+  text-shadow:
+    0 0 40px rgba(230,184,0,0.5),
+    0 0 80px rgba(230,184,0,0.2);
+  letter-spacing: 0.02em;
+  animation: titleGlow 3s ease-in-out infinite;
+}
+
+@keyframes titleGlow {
+  0%, 100% { text-shadow: 0 0 40px rgba(230,184,0,0.5), 0 0 80px rgba(230,184,0,0.2); }
+  50%       { text-shadow: 0 0 60px rgba(230,184,0,0.8), 0 0 120px rgba(230,184,0,0.35); }
+}
+
+.hero-subtitle-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.hero-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(230,184,0,0.06);
+  border: 1px solid rgba(230,184,0,0.18);
+  border-radius: 100px;
+  padding: 5px 16px;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.75rem;
+  color: var(--gold-bright);
+  letter-spacing: 0.1em;
+}
+
+.hero-progress-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: dotPulse 2s ease-in-out infinite;
+}
+
+@keyframes dotPulse {
+  0%,100% { transform: scale(1); opacity:1; }
+  50% { transform: scale(1.5); opacity:0.5; }
+}
+
+.hero-divider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold) 30%, var(--gold-bright) 50%, var(--gold) 70%, transparent);
+  margin-top: 20px;
+  opacity: 0.35;
+  position: relative;
+}
+
+.hero-divider::before {
+  content: '✦';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  color: var(--gold);
+  font-size: 0.9rem;
+  background: var(--panel);
+  padding: 0 10px;
+  opacity: 0.7;
+}
+
+/* ═══════════════════════════════════════
+   SEARCH
+═══════════════════════════════════════ */
+
+.search-wrap {
+  position: relative;
+  width: 80%;
+  max-width: 460px;
+  margin: 28px auto 44px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--gold-dim);
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+.search-box {
+  width: 100%;
+  padding: 13px 18px 13px 42px;
+  border-radius: 3px;
+  border: 1px solid rgba(230,184,0,0.18);
+  font-size: 1rem;
+  background: rgba(0,0,0,0.5);
+  color: #fff;
+  outline: none;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.search-box::placeholder { color: rgba(200,175,100,0.35); }
+
+.search-box:focus {
+  border-color: rgba(230,184,0,0.5);
+  box-shadow: 0 0 20px rgba(230,184,0,0.12);
+}
+
+/* ═══════════════════════════════════════
+   GAME SECTION
+═══════════════════════════════════════ */
+
+.list-title { text-align: center; }
+.list-title::before { left: 50%; transform: translateX(-50%); }
+
+#current-games { max-width: 520px; margin: 0 auto 20px; }
+
+.current-empty {
+  padding: 28px 20px;
+  border: 1px dashed rgba(230,184,0,0.25);
+  border-radius: 3px;
+  color: var(--ash);
+  font-style: italic;
+}
+
+.game-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.game-card {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  border: 1px solid rgba(230,184,0,0.1);
+  border-radius: 3px;
+  background: rgba(230,184,0,0.02);
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.game-card:hover, .game-card:focus-visible {
+  background: rgba(230,184,0,0.07);
+  border-color: rgba(230,184,0,0.35);
+}
+
+.game-cover {
+  position: relative;
+  flex-shrink: 0;
+  width: 84px;
+  height: 118px;
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.5);
+  border: 1px solid rgba(230,184,0,0.15);
+  color: var(--gold-dim);
+  font-size: 1.6rem;
+}
+
+.game-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.game-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+
+.game-card-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.game-card-stat {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--gold-dim);
+}
+
+.game-card .prog-bar, .game-card .prog-fill { display: block; margin: 0; }
+
+/* ═══════════════════════════════════════
+   FENSTER (Spieldetails + Datenschutz)
+═══════════════════════════════════════ */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: rgba(0,0,0,0.8);
+}
+
+.modal.open { display: flex; }
+
+.modal-box {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 860px;
+  max-height: 100%;
+  background: #0f0d0a;
+  border: 1px solid rgba(230,184,0,0.3);
+  border-radius: 4px;
+  box-shadow: 0 0 60px rgba(0,0,0,0.9);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(230,184,0,0.15);
+}
+
+.modal-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.modal-close {
+  cursor: pointer;
+  background: none;
+  border: 1px solid rgba(230,184,0,0.25);
+  border-radius: 3px;
+  color: var(--gold-bright);
+  font-size: 1rem;
+  padding: 4px 11px;
+}
+
+.modal-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 20px 28px;
+  text-align: center;
+}
+
+body.modal-open { overflow: hidden; }
+
+@media (max-width: 760px) {
+  #page-wrapper { padding: 0 12px; }
+  .container { margin-top: 20px; padding: 28px 14px; }
+  .game-columns { grid-template-columns: 1fr; }
+}
+
+/* ═══════════════════════════════════════
+   DEATHS DISPLAY
+═══════════════════════════════════════ */
+
+.deaths-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(139,0,0,0.12);
+  border: 1px solid rgba(139,0,0,0.3);
+  border-radius: 100px;
+  padding: 6px 18px;
+  margin-bottom: 22px;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.8rem;
+  color: #ff8080;
+  letter-spacing: 0.12em;
+}
+
+/* ═══════════════════════════════════════
+   PROGRESS BARS
+═══════════════════════════════════════ */
+
+.prog-label {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  color: var(--gold-dim);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  margin-top: 22px;
+}
+
+.prog-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 100px;
+  overflow: hidden;
+  margin-bottom: 4px;
+  position: relative;
+}
+
+.prog-fill {
+  display: block;
+  height: 100%;
+  border-radius: 100px;
+  background: linear-gradient(90deg, #1A4C39, #00cc88);
+  transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+  width: 0%;
+  position: relative;
+}
+
+.prog-fill::after {
+  content:'';
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 20px;
+  background: rgba(255,255,255,0.3);
+  filter: blur(4px);
+  border-radius: 100px;
+}
+
+.prog-pct {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.65rem;
+  color: rgba(0,204,136,0.7);
+  text-align: right;
+  margin-bottom: 18px;
+  letter-spacing: 0.1em;
+}
+
+/* ═══════════════════════════════════════
+   SECTION TITLE
+═══════════════════════════════════════ */
+
+.section-title {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 1rem;
+  color: var(--gold);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin: 28px 0 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(230,184,0,0.15);
+  text-align: left;
+  position: relative;
+}
+
+.section-title::before {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 60px;
+  height: 1px;
+  background: var(--gold);
+}
+
+/* ═══════════════════════════════════════
+   BOSS ROWS
+═══════════════════════════════════════ */
+
+.boss-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 3px;
+  margin-bottom: 3px;
+  transition: background 0.2s;
+}
+
+.boss-row:hover { background: rgba(255,255,255,0.03); }
+
+.boss-status {
+  font-size: 0.75rem;
+  flex-shrink: 0;
+  width: 16px;
+}
+
+.boss-status.done   { color: #00cc88; }
+.boss-status.undone { color: #ff6b6b; }
+
+.boss-name {
+  flex: 1;
+  font-size: 1.05rem;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.boss-name.done-text   { color: rgba(200,240,220,0.85); }
+.boss-name.undone-text { color: rgba(200,180,180,0.6); }
+
+.boss-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* YouTube / Twitch icon links */
+.clip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  text-decoration: none;
+  transition: transform 0.2s, opacity 0.2s;
+  opacity: 0.75;
+}
+
+.clip-btn:hover { transform: scale(1.15); opacity: 1; }
+
+.clip-btn.yt-btn {
+  background: rgba(255,0,0,0.15);
+  border: 1px solid rgba(255,0,0,0.3);
+  color: #ff4444;
+}
+
+.clip-btn.tw-btn {
+  background: rgba(145,70,255,0.15);
+  border: 1px solid rgba(145,70,255,0.3);
+  color: #9146ff;
+}
+
+.clip-btn svg { width: 14px; height: 14px; fill: currentColor; }
+
+/* death badge next to boss */
+.boss-deaths-badge {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.65rem;
+  color: #ff8080;
+  background: rgba(139,0,0,0.15);
+  border: 1px solid rgba(139,0,0,0.25);
+  border-radius: 100px;
+  padding: 2px 8px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════
+   SEARCH RESULTS
+═══════════════════════════════════════ */
+
+#search-results {
+  margin-bottom: 36px;
+}
+
+.search-result-header {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.25em;
+  color: var(--gold-dim);
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(230,184,0,0.1);
+  text-align: left;
+}
+
+.search-result-group {
+  margin-bottom: 12px;
+}
+
+.search-result-game {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.7rem;
+  color: var(--gold);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  text-align: left;
+  opacity: 0.7;
+}
+
+/* ═══════════════════════════════════════
+   RESPONSIVE: hide sidebars on small
+═══════════════════════════════════════ */
+.game-notes {
+  width: 100%;
+  margin: 12px 0 20px;
+  padding: 10px 14px;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid rgba(230,184,0,0.15);
+  border-radius: 3px;
+  color: #eaeaea;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.95rem;
+  text-align: left;
+  line-height: 1.6;
+}
+
+#datenschutz-modal a { color: var(--gold-bright); overflow-wrap: anywhere; }
+#datenschutz-modal .game-notes { margin: 0; overflow-wrap: anywhere; }
+/* ═══════════════════════════════════════
+   TROPHY TICKER (seitliche laufende Anzeige)
+═══════════════════════════════════════ */
+
+.trophy-ticker {
+  position: fixed;
+  top: 0;
+  width: 210px;
+  height: 100vh;
+  overflow: hidden;
+  z-index: 11;
+  pointer-events: none;
+  display: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%);
+}
+
+.trophy-ticker.left  { left: 0; }
+.trophy-ticker.right { right: 0; }
+
+/* Nur ab breitem Bildschirm sichtbar, damit es auf Mobile/kleinen Fenstern nicht überlappt */
+@media (min-width: 1400px) {
+  .trophy-ticker.active { display: block; }
+}
+
+.trophy-ticker-track {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 30px 14px;
+  animation-name: trophyScroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.trophy-ticker.right .trophy-ticker-track {
+  animation-direction: reverse;
+}
+
+@keyframes trophyScroll {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-50%); }
+}
+
+.trophy-item {
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: 3px;
+  letter-spacing: 0.02em;
+}
+
+.trophy-item.locked {
+  color: rgba(200,180,180,0.55);
+  background: rgba(139,0,0,0.1);
+  border: 1px solid rgba(139,0,0,0.25);
+}
+
+.trophy-item.unlocked {
+  color: var(--gold-bright);
+  background: rgba(230,184,0,0.08);
+  border: 1px solid rgba(230,184,0,0.3);
+}
+
+/* ═══════════════════════════════════════
+   FOOTER / IMPRESSUM
+═══════════════════════════════════════ */
+
+#site-footer {
+  position: relative;
+  z-index: 2;
+  padding: 28px 20px 40px;
+  text-align: center;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  color: var(--gold-dim);
+}
+
+#site-footer a, #site-footer button {
+  font: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--gold-bright);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(230,184,0,0.3);
+  transition: color 0.2s, border-color 0.2s;
+}
+
+#site-footer a:hover, #site-footer button:hover {
+  color: #fff;
+  border-color: var(--gold-bright);
+}
+
+</style>
+</head>
+<body>
+
+<!-- BACKGROUND -->
+<div id="bg-scene">
+  <div class="bg-rune"></div>
+  <div class="bg-rune"></div>
+  <div class="bg-rune"></div>
+  <div class="bg-beam"></div>
+  <div id="bg-world">
+    <div class="bg-mountain"></div>
+    <div class="bg-mountain"></div>
+    <div class="bg-mountain"></div>
+    <div class="bg-mountain"></div>
+  </div>
+</div>
+
+<!-- Grain -->
+<div id="grain"></div>
+
+<!-- Trophäen-Ticker links/rechts, nur sichtbar wenn ein Spiel mit Trophäen aufgeklappt ist -->
+<div id="trophy-ticker-left" class="trophy-ticker left">
+  <div class="trophy-ticker-track" id="trophy-ticker-left-track"></div>
+</div>
+<div id="trophy-ticker-right" class="trophy-ticker right">
+  <div class="trophy-ticker-track" id="trophy-ticker-right-track"></div>
+</div>
+
+<div id="page-wrapper">
+<div class="container">
+
+  <!-- HERO TITLE -->
+  <div class="hero-title-wrap">
+    <div class="hero-eyebrow">The Chronicles of</div>
+    <div class="hero-name">Mahluna</div>
+    <div class="hero-subtitle-row">
+      <span class="hero-progress-pill">
+        <span class="hero-progress-dot"></span>
+        <span id="hero-global-stat">Boss Progress Tracker</span>
+      </span>
+    </div>
+    <div class="hero-divider"></div>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="search-wrap">
+    <span class="search-icon">⚔</span>
+    <input type="text" id="search" class="search-box" placeholder="Boss suchen...">
+  </div>
+
+  <!-- SEARCH RESULTS (injected here) -->
+  <div id="search-results"></div>
+
+  <!-- SPIELE -->
+  <div id="content">
+    <div class="section-title list-title">Aktuell</div>
+    <div id="current-games"></div>
+    <div class="game-columns">
+      <div>
+        <div class="section-title list-title">Gespielt</div>
+        <div id="played-games"></div>
+      </div>
+      <div>
+        <div class="section-title list-title">Kommt noch</div>
+        <div id="upcoming-games"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+<footer id="site-footer">
+  <a href="https://mein.online-impressum.de/bombaster3k/" target="_blank" rel="noopener noreferrer">Impressum</a>
+  <span style="margin: 0 10px;">·</span>
+  <button type="button" id="open-datenschutz">Datenschutz</button>
+</footer>
+
+<!-- FENSTER: SPIELDETAILS -->
+<div id="game-modal" class="modal">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="game-modal-title">
+    <div class="modal-head">
+      <span class="modal-title" id="game-modal-title"></span>
+      <button type="button" class="modal-close" aria-label="Schließen">✕</button>
+    </div>
+    <div class="modal-body" id="game-modal-body"></div>
+  </div>
+</div>
+
+<!-- FENSTER: DATENSCHUTZ -->
+<div id="datenschutz-modal" class="modal">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ds-title">
+    <div class="modal-head">
+      <span class="modal-title" id="ds-title">Datenschutzerklärung</span>
+      <button type="button" class="modal-close" aria-label="Schließen">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="game-notes" style="white-space:pre-line;">
+1. Verantwortlicher
+
+Verantwortlich für die Datenverarbeitung auf dieser Website im Sinne der DSGVO ist die im <a href="https://mein.online-impressum.de/bombaster3k/" target="_blank" rel="noopener noreferrer">Impressum</a> genannte Person.
+
+2. Allgemeines zur Datenverarbeitung
+
+Diese Website verzichtet bewusst auf Cookies, Tracking-Tools, Analyse-Dienste 
+und Kontaktformulare. Es werden keine personenbezogenen Daten von Besuchern 
+aktiv erhoben oder gespeichert.
+
+3. Hosting und Server-Logfiles
+
+Diese Website wird über GitHub Pages (GitHub, Inc., 88 Colin P Kelly Jr St, 
+San Francisco, CA 94107, USA) gehostet. Beim Aufruf der Website werden durch 
+GitHub automatisch Informationen in sogenannten Server-Logfiles erfasst, die 
+euer Browser automatisch übermittelt. Dies sind:
+
+- IP-Adresse
+- Datum und Uhrzeit der Anfrage
+- aufgerufene Seite/Datei
+- Referrer-URL (die zuvor besuchte Seite)
+- verwendeter Browser und Betriebssystem
+
+Diese Daten dienen ausschließlich dem technischen Betrieb der Website 
+(Sicherstellung eines störungsfreien Betriebs, Erkennung und Abwehr von 
+Angriffen) und werden nicht mit anderen Datenquellen zusammengeführt. 
+Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse 
+am sicheren und stabilen Betrieb der Website). Weitere Informationen zur 
+Datenverarbeitung durch GitHub findet ihr in der Datenschutzerklärung von 
+GitHub: https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement
+
+4. Cookies
+
+Diese Website setzt keine Cookies.
+
+5. Externe Links zu YouTube und Twitch
+
+Auf dieser Website befinden sich Links zu Videoclips auf YouTube (Google 
+Ireland Limited) und Twitch (Twitch Interactive, Inc.). Es handelt sich 
+dabei ausschließlich um einfache Verlinkungen, keine eingebetteten Player 
+oder Embeds. Es werden beim Laden dieser Seite keine Daten an YouTube oder 
+Twitch übertragen. Erst wenn ihr aktiv auf einen solchen Link klickt, 
+verlasst ihr diese Website und gelangt auf die jeweilige Plattform, auf der 
+deren eigene Datenschutzbestimmungen gelten:
+
+- YouTube: https://policies.google.com/privacy
+- Twitch: https://www.twitch.tv/p/de-de/legal/privacy-notice/
+
+6. Eure Rechte
+
+Ihr habt jederzeit das Recht auf:
+
+- Auskunft über die zu eurer Person gespeicherten Daten (Art. 15 DSGVO)
+- Berichtigung unrichtiger Daten (Art. 16 DSGVO)
+- Löschung eurer Daten (Art. 17 DSGVO)
+- Einschränkung der Verarbeitung (Art. 18 DSGVO)
+- Datenübertragbarkeit (Art. 20 DSGVO)
+- Widerspruch gegen die Verarbeitung (Art. 21 DSGVO)
+
+Zudem habt ihr das Recht, euch bei einer Datenschutz-Aufsichtsbehörde zu 
+beschweren, wenn ihr der Ansicht seid, dass die Verarbeitung eurer 
+personenbezogenen Daten gegen die DSGVO verstößt.
+
+7. Aktualität dieser Erklärung
+
+Diese Datenschutzerklärung wurde zuletzt am 21.09.2026 aktualisiert.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── SVG ICONS ───────────────────────────────────────────
+const YT_SVG = `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>`;
+const TW_SVG = `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg>`;
+
+// ═══════════════════════════════════════════════════════
+//  SPIELE ZUTEILEN: bei jedem Spiel die Zeile "status" ändern
+//    "aktuell"  = oben in der Mitte
+//    "gespielt" = linke Liste
+//    "kommt"    = rechte Liste
+//  Titelbild: Datei in den Ordner covers/ legen (Zeile "cover")
+// ═══════════════════════════════════════════════════════
+const games = {
+  hollowknight: {
+    status: "gespielt",
+    cover: "covers/hollowknight.jpg",
+  name: "Hollow Knight",
+  deaths: 37,
+  notes: "Zweiter Run, erster war Offstream zusammen mit Mango | 112% geschafft | Path of Pain in 3h 10min geschafft | Pantheon 5 im 13ten Versuch geschafft mit einer Gesamtzeit von 9h 56min 59sek",
+  trophies: [
+  {name:"Charmed", completed:true},
+  {name:"Enchanted", completed:true},
+  {name:"Blessed", completed:true},
+  {name:"Protected", completed:true},
+  {name:"Masked", completed:true},
+  {name:"Soulful", completed:true},
+  {name:"Worldsoul", completed:true},
+  {name:"Falsehood", completed:true},
+  {name:"Strength", completed:true},
+  {name:"Test of Resolve", completed:true},
+  {name:"Proof of Resolve", completed:true},
+  {name:"Illumination", completed:true},
+  {name:"Release", completed:true},
+  {name:"Peace", completed:true},
+  {name:"Honour", completed:true},
+  {name:"Respect", completed:true},
+  {name:"Obsession", completed:true},
+  {name:"Rivalry", completed:true},
+  {name:"Attunement", completed:true},
+  {name:"Awakening", completed:true},
+  {name:"Ascension", completed:true},
+  {name:"Grubfriend", completed:true},
+  {name:"Metamorphosis", completed:true},
+  {name:"Neglect", completed:true},
+  {name:"Purity", completed:true},
+  {name:"Happy Couple", completed:true},
+  {name:"Witness", completed:true},
+  {name:"Solace", completed:true},
+  {name:"Execution", completed:true},
+  {name:"Connection", completed:true},
+  {name:"Hope", completed:true},
+  {name:"Teacher", completed:true},
+  {name:"Watcher", completed:true},
+  {name:"Beast", completed:true},
+  {name:"Cartographer", completed:true},
+  {name:"Warrior", completed:true},
+  {name:"Conqueror", completed:true},
+  {name:"Fool", completed:true},
+  {name:"The Hollow Knight", completed:true},
+  {name:"Sealed Siblings", completed:true},
+  {name:"Dream No More", completed:true},
+  {name:"Void", completed:true},
+  {name:"Speedrun 1", completed:true},
+  {name:"Speedrun 2", completed:true},
+  {name:"Completion", completed:true},
+  {name:"Speed Completion", completed:true},
+  {name:"Steel Soul", completed:true},
+  {name:"Steel Heart", completed:true},
+  {name:"Keen Hunter", completed:true},
+  {name:"True Hunter", completed:true},
+  {name:"Passing of the Age", completed:true},
+  {name:"Mortality", completed:true},
+  {name:"Memory", completed:true},
+  {name:"Dark Romance", completed:true},
+  {name:"Grand Performance", completed:true},
+  {name:"Ritual", completed:true},
+  {name:"Banishment", completed:true},
+  {name:"Brotherhood", completed:true},
+  {name:"Inspiration", completed:true},
+  {name:"Focus", completed:true},
+  {name:"Soul & Shade", completed:true},
+  {name:"Embrace the Void", completed:true},
+  {name:"Pure Completion", completed:true}
+],
+  sections: [
+    {
+      name: "Bosses",
+      bosses: [
+        {name:"Broken Vessel", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=iZovUW1BOxc&t=6510s"},
+        {name:"Brooding Mawlek", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=iZovUW1BOxc&t=2208s"},
+        {name:"Brothers Oro & Mato", completed:true, deaths:2, clip:"https://www.youtube.com/watch?v=bQCC9rnEImE&t=6358s"},
+        {name:"The Collector", completed:true, deaths:1, clip:"https://www.youtube.com/watch?v=veMksfJlF-w&t=820s"},
+        {name:"Crystal Guardian", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=xaBydrOq-1w&t=7334s"},
+        {name:"Dung Defender", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=Q7dwlBSeL0g&t=3567s"},
+        {name:"False Knight", completed:true, deaths:0, clip:"https://youtu.be/4AGWc0g793Y?si=Tanih607wJ08YhfO&t=4627"},
+        {name:"Flukemarm", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=8mUAwPa0i7s&t=8983s"},
+        {name:"God Tamer", completed:true, deaths:1, clip:"https://www.youtube.com/watch?v=LOV-UfXVrjM&t=12407s"},
+        {name:"Great Nailsage Sly", completed:true, deaths:2, clip:"https://www.youtube.com/watch?v=bQCC9rnEImE&t=12455s"},
+        {name:"Troupe Master Grimm", completed:true, deaths:2, clip:"https://www.youtube.com/watch?v=veMksfJlF-w&t=7434s"},
+        {name:"Gruz Mother", completed:true, deaths:0, clip:"https://youtu.be/4AGWc0g793Y?si=DMcPh9NKl9dQJeU5&t=2980"},
+        {name:"Hive Knight", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=LOV-UfXVrjM&t=3592s"},
+        {name:"The Hollow Knight", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=8mUAwPa0i7s&t=12871s"},
+        {name:"Hornet Protector", completed:true, deaths:0, clip:"https://youtu.be/4AGWc0g793Y?si=g01Ln0tEkgMS0cCT&t=8433"},
+        {name:"Mantis Lords", completed:true, deaths:0, clip:"https://youtu.be/4AGWc0g793Y?si=UdO-DberQ9rsNipV&t=13405"},
+        {name:"Massive Moss Charger", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=4AGWc0g793Y&t=10016s"},
+        {name:"Nosk", completed:true, deaths:1, clip:"https://www.youtube.com/watch?v=LOV-UfXVrjM&t=6570s"},
+        {name:"Oblobbles", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=dz9wValyzPU&t=5710s"},
+        {name:"Paintmaster Sheo", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=bQCC9rnEImE&t=7086s"},
+        {name:"The Radiance", completed:true, deaths:2, clip:"https://www.youtube.com/watch?v=bQCC9rnEImE&t=959s"},
+        {name:"Soul Master", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=xaBydrOq-1w&t=10835s"},
+        {name:"Soul Warrior", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=xaBydrOq-1w&t=10292s"},
+        {name:"Traitor Lord", completed:true, deaths:3, clip:"https://www.youtube.com/watch?v=8mUAwPa0i7s&t=4406s"},
+        {name:"Uumuu", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=LOV-UfXVrjM&t=1301s"},
+        {name:"Vengefly King", completed:true, deaths:0, clip:"https://youtu.be/4AGWc0g793Y?si=QDX0fdy8x2VxQJz1&t=7410"},
+        {name:"Watcher Knight", completed:true, deaths:1, clip:"https://www.youtube.com/watch?v=dz9wValyzPU&t=7670s"},
+        {name:"Zote the Mighty", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=dz9wValyzPU&t=4950s"}
+      ]
+    },
+    {
+      name: "Warrior Dreams",
+      bosses: [
+        {name:"Elder Hu", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=6G-PsURbkAE&t=21662s"},
+        {name:"Galien", completed:true, deaths:8, clip:"https://www.youtube.com/watch?v=Q7dwlBSeL0g&t=7092s"},
+        {name:"Gorb", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=iZovUW1BOxc&t=5072s"},
+        {name:"Markoth", completed:true, deaths:1, clip:"https://www.youtube.com/watch?v=8mUAwPa0i7s&t=871s"},
+        {name:"Marmu", completed:true, deaths:2, clip:"https://www.youtube.com/watch?v=8mUAwPa0i7s&t=3607s"},
+        {name:"No Eyes", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=iZovUW1BOxc&t=3742s"},
+        {name:"Xero", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=xaBydrOq-1w&t=6557s"}
+      ]
+    },
+    {
+      name: "Boss Variants",
+      bosses: [
+        {name:"Absolute Radiance", completed:true, deaths:41, clip:"https://www.youtube.com/watch?v=T4iOUGNTMp8&t=8178s"},
+        {name:"Enraged Guardian", completed:true, deaths:1, clip:"https://www.youtube.com/watch?v=dz9wValyzPU&t=922s"},
+        {name:"Failed Champion", completed:true, deaths:2, clip:"https://www.youtube.com/watch?v=bQCC9rnEImE&t=13509s"},
+        {name:"Grey Prince Zote", completed:true, deaths:1, clip:"https://www.youtube.com/watch?v=6G-PsURbkAE&t=782s"},
+        {name:"Hornet Sentinel", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=LOV-UfXVrjM&t=2357s"},
+        {name:"Lost Kin", completed:true, deaths:10, clip:"https://www.youtube.com/watch?v=bQCC9rnEImE&t=3024s"},
+        {name:"Nightmare King Grimm", completed:true, deaths:38, clip:"https://www.youtube.com/watch?v=veMksfJlF-w&t=16569s"},
+        {name:"Pure Vessel", completed:true, deaths:40, clip:"https://www.youtube.com/watch?v=ix0riTu3FXU&t=5748s"},
+        {name:"Sisters of Battle", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=ix0riTu3FXU&t=8048s"},
+        {name:"Soul Tyrant", completed:true, deaths:8, clip:"https://www.youtube.com/watch?v=bQCC9rnEImE&t=14943s"},
+        {name:"White Defender", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=8mUAwPa0i7s&t=8699s"},
+        {name:"Winged Nosk", completed:true, deaths:0, clip:"https://www.youtube.com/watch?v=ix0riTu3FXU&t=11643s"}
+      ]
+    }
+  ]
+},
+
+silksong: {
+    status: "kommt",
+    cover: "covers/silksong.jpg",
+  name: "Hollow Knight: Silksong",
+  deaths: 0,
+  notes: "Noch nicht gespielt",
+  sections: [
+    {
+      name: "Act 1",
+      bosses: [
+        {name:"Bell Beast", completed:false, deaths:0, clip:""},
+        {name:"Fourth Chorus", completed:false, deaths:0, clip:""},
+        {name:"Great Conchflies", completed:false, deaths:0, clip:""},
+        {name:"Lace (Deep Docks)", completed:false, deaths:0, clip:""},
+        {name:"Last Judge", completed:false, deaths:0, clip:""},
+        {name:"Moorwing", completed:false, deaths:0, clip:""},
+        {name:"Moss Mother (Ruined Chapel)", completed:false, deaths:0, clip:""},
+        {name:"Moss Mother (Weavenest Atla)", completed:false, deaths:0, clip:""},
+        {name:"Phantom", completed:false, deaths:0, clip:""},
+        {name:"Savage Beastfly (Chapel of the Beast)", completed:false, deaths:0, clip:""},
+        {name:"Sister Splinter", completed:false, deaths:0, clip:""},
+        {name:"Skull Tyrant", completed:false, deaths:0, clip:""},
+        {name:"Widow", completed:false, deaths:0, clip:""}
+      ]
+    },
+    {
+      name: "Act 2",
+      bosses: [
+        {name:"Broodmother", completed:false, deaths:0, clip:""},
+        {name:"Cogwork Dancers", completed:false, deaths:0, clip:""},
+        {name:"Disgraced Chef Lugoli", completed:false, deaths:0, clip:""},
+        {name:"Father of the Flame", completed:false, deaths:0, clip:""},
+        {name:"First Sinner", completed:false, deaths:0, clip:""},
+        {name:"Forebrothers Signis & Gron", completed:false, deaths:0, clip:""},
+        {name:"Garmond and Zaza", completed:false, deaths:0, clip:""},
+        {name:"Grand Mother Silk", completed:false, deaths:0, clip:""},
+        {name:"Groal the Great", completed:false, deaths:0, clip:""},
+        {name:"Lace (The Cradle)", completed:false, deaths:0, clip:""},
+        {name:"Raging Conchfly", completed:false, deaths:0, clip:""},
+        {name:"Savage Beastfly (Far Fields)", completed:false, deaths:0, clip:""},
+        {name:"Second Sentinel", completed:false, deaths:0, clip:""},
+        {name:"Shakra", completed:false, deaths:0, clip:""},
+        {name:"The Unravelled", completed:false, deaths:0, clip:""},
+        {name:"Trobbio", completed:false, deaths:0, clip:""},
+        {name:"Voltvyrm", completed:false, deaths:0, clip:""}
+      ]
+    },
+    {
+      name: "Act 3",
+      bosses: [
+        {name:"Bell Eater", completed:false, deaths:0, clip:""},
+        {name:"Clover Dancers", completed:false, deaths:0, clip:""},
+        {name:"Crawfather", completed:false, deaths:0, clip:""},
+        {name:"Crust King Khann", completed:false, deaths:0, clip:""},
+        {name:"Gurr the Outcast", completed:false, deaths:0, clip:""},
+        {name:"Lost Garmond", completed:false, deaths:0, clip:""},
+        {name:"Lost Lace", completed:false, deaths:0, clip:""},
+        {name:"Nyleth", completed:false, deaths:0, clip:""},
+        {name:"Palestag", completed:false, deaths:0, clip:""},
+        {name:"Pinstress", completed:false, deaths:0, clip:""},
+        {name:"Plasmified Zango", completed:false, deaths:0, clip:""},
+        {name:"Shrine Guardian Seth", completed:false, deaths:0, clip:""},
+        {name:"Skarrsinger Karmelita", completed:false, deaths:0, clip:""},
+        {name:"Tormented Trobbio", completed:false, deaths:0, clip:""},
+        {name:"Watcher at the Edge", completed:false, deaths:0, clip:""}
+      ]
+    }
+  ]
+},
+  
+  sekiro: {
+    status: "kommt",
+    cover: "covers/sekiro.jpg",
+  name: "Sekiro",
+  deaths: 0,
+  notes: "Noch nicht gespielt",
+  sections: [
+    {
+      name: "Main Bosse",
+      bosses: [
+        {name:"Gyoubu Masataka Oniwa", completed:false, deaths:0, clip:""},
+        {name:"Lady Butterfly", completed:false, deaths:0, clip:""},
+        {name:"Genichiro Ashina", completed:false, deaths:0, clip:""},
+        {name:"Folding Screen Monkeys", completed:false, deaths:0, clip:""},
+        {name:"Guardian Ape", completed:false, deaths:0, clip:""},
+        {name:"Headless Ape", completed:false, deaths:0, clip:""},
+        {name:"Corrupted Monk", completed:false, deaths:0, clip:""},
+        {name:"Emma, the Gentle Blade", completed:false, deaths:0, clip:""},
+        {name:"Isshin Ashina", completed:false, deaths:0, clip:""},
+        {name:"Great Shinobi Owl", completed:false, deaths:0, clip:""},
+        {name:"True Corrupted Monk", completed:false, deaths:0, clip:""},
+        {name:"Divine Dragon", completed:false, deaths:0, clip:""},
+        {name:"Owl (Father)", completed:false, deaths:0, clip:""},
+        {name:"Demon of Hatred", completed:false, deaths:0, clip:""},
+        {name:"Isshin, the Sword Saint", completed:false, deaths:0, clip:""},
+        {name:"Inner Father (Gauntlet)", completed:false, deaths:0, clip:""},
+        {name:"Inner Genichiro (Gauntlet)", completed:false, deaths:0, clip:""},
+        {name:"Inner Isshin (Gauntlet)", completed:false, deaths:0, clip:""}
+      ]
+    },
+    {
+      name: "Mini Bosse",
+      bosses: [
+        {name:"Leader Shigenori Yamauchi", completed:false, deaths:0, clip:""},
+        {name:"General Naomori Kawarada", completed:false, deaths:0, clip:""},
+        {name:"Chained Ogre", completed:false, deaths:0, clip:""},
+        {name:"General Tenzen Yamauchi", completed:false, deaths:0, clip:""},
+        {name:"Shinobi Hunter Enshin of Misen", completed:false, deaths:0, clip:""},
+        {name:"Juzou the Drunkard", completed:false, deaths:0, clip:""},
+        {name:"Blazing Bull", completed:false, deaths:0, clip:""},
+        {name:"General Kuranosuke Matsumoto", completed:false, deaths:0, clip:""},
+        {name:"Seven Ashina Spears – Shikibu Toshikatsu Yamauchi", completed:false, deaths:0, clip:""},
+        {name:"Lone Shadow Longswordsman", completed:false, deaths:0, clip:""},
+        {name:"Ashina Elite – Jinsuke Saze", completed:false, deaths:0, clip:""},
+        {name:"Headless", completed:false, deaths:0, clip:""},
+        {name:"Great Serpent", completed:false, deaths:0, clip:""},
+        {name:"Long-arm Centipede Giraffe", completed:false, deaths:0, clip:""},
+        {name:"Snake Eyes Shirahagi", completed:false, deaths:0, clip:""},
+        {name:"Tokujiro the Glutton", completed:false, deaths:0, clip:""},
+        {name:"Mist Noble", completed:false, deaths:0, clip:""},
+        {name:"O'Rin of the Water", completed:false, deaths:0, clip:""},
+        {name:"Shichimen Warrior", completed:false, deaths:0, clip:""},
+        {name:"Lone Shadow Vilehand", completed:false, deaths:0, clip:""},
+        {name:"Lone Shadow Masanaga the Spear-bearer", completed:false, deaths:0, clip:""},
+        {name:"Armored Warrior", completed:false, deaths:0, clip:""},
+        {name:"Long Arm Centipede Sen-Un", completed:false, deaths:0, clip:""},
+        {name:"Snake Eyes Shirafuji", completed:false, deaths:0, clip:""},
+        {name:"Sakura Bull of the Palace", completed:false, deaths:0, clip:""},
+        {name:"Okami Leader Shizu", completed:false, deaths:0, clip:""},
+        {name:"Great Colored Carp", completed:false, deaths:0, clip:""},
+        {name:"Seven Ashina Spears – Shume Masaji Oniwa", completed:false, deaths:0, clip:""},
+        {name:"Ashina Elite – Ujinari Mizuo", completed:false, deaths:0, clip:""},
+        {name:"Shigekichi of the Red Guard", completed:false, deaths:0, clip:""}
+      ]
+    }
+  ]
+},
+
+ liesofp: {
+    status: "kommt",
+    cover: "covers/liesofp.jpg",
+  name: "Lies of P",
+  deaths: 0,
+  notes: "Noch nicht gespielt",
+  sections: [
+    {
+      name: "Main Bosses",
+      bosses: [
+        {name:"Parade Master", completed:false, deaths:0, clip:""},
+        {name:"Scrapped Watchman", completed:false, deaths:0, clip:""},
+        {name:"King's Flame, Fuoco", completed:false, deaths:0, clip:""},
+        {name:"Fallen Archbishop Andreus", completed:false, deaths:0, clip:""},
+        {name:"Eldest of the Black Rabbit Brotherhood", completed:false, deaths:0, clip:""},
+        {name:"King of Puppets", completed:false, deaths:0, clip:""},
+        {name:"Romeo, King of Puppets", completed:false, deaths:0, clip:""},
+        {name:"Champion Victor", completed:false, deaths:0, clip:""},
+        {name:"Green Monster of the Swamp", completed:false, deaths:0, clip:""},
+        {name:"Puppet-Devouring Green Monster", completed:false, deaths:0, clip:""},
+        {name:"Corrupted Parade Master", completed:false, deaths:0, clip:""},
+        {name:"Black Rabbit Brotherhood", completed:false, deaths:0, clip:""},
+        {name:"Laxasia the Complete", completed:false, deaths:0, clip:""},
+        {name:"Simon Manus, Awakened God", completed:false, deaths:0, clip:""},
+        {name:"Nameless Puppet", completed:false, deaths:0, clip:""}
+      ]
+    },
+    {
+      name: "Mini Bosses",
+      bosses: [
+        {name:"Mad Donkey", completed:false, deaths:0, clip:""},
+        {name:"Puppet of the Future", completed:false, deaths:0, clip:""},
+        {name:"Survivor", completed:false, deaths:0, clip:""},
+        {name:"The Atoned", completed:false, deaths:0, clip:""},
+        {name:"White Lady", completed:false, deaths:0, clip:""},
+        {name:"Mad Clown Puppet", completed:false, deaths:0, clip:""},
+        {name:"Owl Doctor", completed:false, deaths:0, clip:""},
+        {name:"Walker of Illusions", completed:false, deaths:0, clip:""},
+        {name:"Door Guardian", completed:false, deaths:0, clip:""},
+        {name:"Robber Weasel", completed:false, deaths:0, clip:""},
+        {name:"Red Fox", completed:false, deaths:0, clip:""},
+        {name:"Black Cat", completed:false, deaths:0, clip:""}
+      ]
+    },
+    {
+      name: "DLC Overture",
+      bosses: [
+        {name:"Tyrannical Predator", completed:false, deaths:0, clip:""},
+        {name:"Markiona, Puppeteer of Death", completed:false, deaths:0, clip:""},
+        {name:"Veronique, Leader of the Sweepers", completed:false, deaths:0, clip:""},
+        {name:"Two-faced Overseer", completed:false, deaths:0, clip:""},
+        {name:"Premetamorphic Green Hunter", completed:false, deaths:0, clip:""},
+        {name:"Anguished Guardian of the Ruins", completed:false, deaths:0, clip:""},
+        {name:"Lumacchio, Leader of the Bastards", completed:false, deaths:0, clip:""},
+        {name:"Arlecchino, the Blood Artist", completed:false, deaths:0, clip:""}
+      ]
+    }
+  ]
+},
+
+eldenring: {
+    status: "gespielt",
+    cover: "covers/eldenring.jpg",
+    name:"Elden Ring",
+    deaths: 1062,
+    notes: "First Time ohne BSG gemacht",
+    sections: [
+  {
+    name: "Limgrave",
+    bosses: [
+      {name:"Assasine der Schwarzen Klinge", completed:true,deaths:0,clip:"https://youtu.be/hNKFeuo8XR0?si=lUSBoP_OVG5S6hri&t=3428"},
+      {name:"Baumgeist mit Geschwüren", completed:false},
+      {name:"Baumwächter", completed:true,deaths:29,clip:"https://youtu.be/dc_JEsUJyiM?si=TEBfgPPJadVvNzfv&t=8601"},
+      {name:"Bestienmensch von Farum Azula", completed:true,deaths:0,clip:"https://youtu.be/VjIYG0Qx9oc?si=jGkbSd1GJHtcdXnh&t=2637"},
+      {name:"Bluthundritter Darriwil", completed:true,deaths:0,clip:"https://youtu.be/5pD8dD_79IE?si=kECC9mG5p40_tV43&t=15495"},
+      {name:"Dunkelkavallerist", completed:true,deaths:1,clip:"https://youtu.be/VjIYG0Qx9oc?si=hhOrI1dolWsdaXpX&t=5905"},
+      {name:"Fliegender Drache Agheel", completed:true,deaths:1,clip:"https://youtu.be/VjIYG0Qx9oc?si=TV5n28W67wfxgQFB&t=1117"},
+      {name:"Godrick der Verpflanzte", completed:true,deaths:7,clip:"https://youtu.be/BcqR0ZHzQaU?si=ZgCh_7YdbQ-dMnpU&t=11913"},
+      {name:"Grabhüterduellant", completed:true,deaths:0,clip:"https://youtu.be/VjIYG0Qx9oc?si=dOSxSZenXDT_KJaD&t=5490"},
+      {name:"Halbmenschen-Herrscher", completed:true,deaths:0,clip:"https://youtu.be/VjIYG0Qx9oc?si=8BStP2FzJcv6ACKB&t=4749"},
+      {name:"Klangperlenjäger", completed:true,deaths:1,clip:"https://youtu.be/VjIYG0Qx9oc?si=lo1i9kOd8bB1b_TX&t=4307"},
+      {name:"Margit, das Grausame Mal", completed:true,deaths:39,clip:"https://youtu.be/dc_JEsUJyiM?si=ntYYT4nMiZFLEwCR&t=21627"},
+      {name:"Patches", completed:true,deaths:0,clip:"https://youtu.be/VjIYG0Qx9oc?si=n2H9nXpGXxXCe5KG&t=2216"},
+      {name:"Schmelztiegelritter", completed:true,deaths:3,clip:"https://youtu.be/VjIYG0Qx9oc?si=Uf9oHuWwLqEC4nXm&t=3766"},
+      {name:"Soldat Godricks", completed:true,deaths:0,clip:"https://youtu.be/dc_JEsUJyiM?si=Dst7VWIxLOvwR_jg&t=3970"},
+      {name:"Steingräbertroll", completed:true,deaths:0,clip:"https://youtu.be/VjIYG0Qx9oc?si=FttUH-2wdkACtu0k&t=1811"},
+      {name:"Tibiaseefahrer", completed:true,deaths:0,clip:"https://youtu.be/hNKFeuo8XR0?si=XJuXdSm6SbACZAOQ&t=4347"},
+      {name:"Todesvogel", completed:true,deaths:2,clip:"https://youtu.be/hNKFeuo8XR0?si=c7BvtxiW1zgeioZO&t=1769"},
+      {name:"Verpflanzter Spross", completed:false},
+      {name:"Wachhund des Erdenbaumbegräbnisses", completed:true,deaths:0,clip:"https://youtu.be/00q_fYePS50?si=jIghAbVGQW32hWzV&t=988"},
+      {name:"Wächtergolem", completed:false},
+      {name:"Wahnsinniger Kürbiskopf", completed:true,deaths:0,clip:"https://youtu.be/00q_fYePS50?si=QfySKNDmcy-c-kWM&t=3612"}
+    ]
+  },
+  {
+    name: "Halbinsel der Tränen",
+    bosses: [
+      {name:"Avatar des Erdenbaums", completed:true,deaths:0,clip:"https://youtu.be/5pD8dD_79IE?si=ZdVFI0Xc7xS66ts9&t=14853"},
+      {name:"Dunkelkavallerist", completed:true,deaths:0,clip:"https://youtu.be/5pD8dD_79IE?si=HUcJTXamFJ4m3f8i&t=7702"},
+      {name:"Friedhofsschemen", completed:false},
+      {name:"Löwenartiges Scheusal", completed:true,deaths:0,clip:"https://youtu.be/5pD8dD_79IE?si=NbKgLA0E22IyBCK9&t=9197"},
+      {name:"Miranda die faulige Blume", completed:false},
+      {name:"Runenbär", completed:true,deaths:0,clip:"https://youtu.be/5pD8dD_79IE?si=9lsI5ZPFs4Xbjgwm&t=6070"},
+      {name:"Schuppenscheusal", completed:true,deaths:0,clip:"https://youtu.be/5pD8dD_79IE?si=g5M20Qly8tCY5-Mx&t=7126"},
+      {name:"Todesvogel", completed:false},
+      {name:"Uralter Held von Zamor", completed:true,deaths:1,clip:"https://youtu.be/5pD8dD_79IE?si=w9jymZyqpLo7H-Mu&t=12072"},
+      {name:"Wachhund des Erdenbaumbegräbnisses", completed:false}
+    ]
+  },
+  {
+    name: "Liurnia",
+    bosses: [
+      {name:"Adan, Dieb des Feuers", completed:false},
+      {name:"Alecto, Oberhaupt der Schwarzen Klingen", completed:false},
+      {name:"Assasine der Schwarzen Klinge", completed:true,deaths:0,clip:"https://youtu.be/iq5B46m51eg?si=Mv0hTT1LpyWRN52u&t=2775"},
+      {name:"Avatar des Erdenbaums (Nordosten)", completed:true,deaths:0,clip:"https://youtu.be/iq5B46m51eg?si=Xd4qhgVVYeMN25nM&t=3753"},
+      {name:"Avatar des Erdenbaums (Südwesten)", completed:true,deaths:0,clip:"https://youtu.be/Jqy6XGRb4tw?si=JeFrakWV901P-DVU&t=380"},
+      {name:"Bluthundritter", completed:false},
+      {name:"Bols, Carianischer Ritter", completed:true,deaths:0,clip:"https://youtu.be/VjIYG0Qx9oc?si=DwIBbUVO7ahNrYF7&t=10069"},
+      {name:"Dunkelkavallerist Süden", completed:false},
+      {name:"Dunkelkavallerist Norden", completed:false},
+      {name:"Friedhofsschemen", completed:true,deaths:0,clip:"https://youtu.be/iq5B46m51eg?si=JMhmYzCwK3ifFAgj&t=2912"},
+      {name:"Geisterruferschnecke", completed:true,deaths:0,clip:"https://youtu.be/Jqy6XGRb4tw?si=WFVlNnrKytsFncnM&t=1237"},
+      {name:"Glimmersteindrache Adula", completed:false},
+      {name:"Glimmersteindrache Smarag", completed:true,deaths:2,clip:"https://youtu.be/VjIYG0Qx9oc?si=RCdu11KODf_6inyb&t=9642"},
+      {name:"Klangperlenjäger", completed:true,deaths:1,clip:"https://youtu.be/yJcQC17ZvA8?si=0Tf7lZnTsJd1G5wj&t=7881"},
+      {name:"Königliche Ritterin Loretta", completed:false},
+      {name:"Königliches Gespenst", completed:false},
+      {name:"Kristalliner mit Ringklinge", completed:true,deaths:0,clip:"https://youtu.be/aV9LkYJPlXU?si=hd0KBu2gWR747tF7&t=6154"},
+      {name:"Kristalliner mit Speer & Kristalliner mit Stab", completed:true,deaths:0,clip:"https://youtu.be/Jqy6XGRb4tw?si=nYqTq-2m4nozdEFR&t=3062"},
+      {name:"Magmawurm Makar", completed:true,deaths:1,clip:"https://youtu.be/aV9LkYJPlXU?si=sQ79-0Pse_MCE3B2&t=8327"},
+      {name:"Maltöter", completed:true,deaths:0,clip:"https://youtu.be/Jqy6XGRb4tw?si=dvL9E5OE2AwgAHFk&t=2135"},
+      {name:"Onyxfürst", completed:false},
+      {name:"Reinfäule-Ritter", completed:false},
+      {name:"Rennala, Königin des Vollmonds", completed:true,deaths:1,clip:"https://youtu.be/aV9LkYJPlXU?si=hecEcj3V9gaZ0PT6&t=3447"},
+      {name:"Roter Wolf von Radagon", completed:true,deaths:0,clip:"https://youtu.be/aV9LkYJPlXU?si=6bgmMx4GtC9FkTIF&t=845"},
+      {name:"Tibiaseefahrer", completed:false},
+      {name:"Todesritenvogel", completed:false},
+      {name:"Todesvogel", completed:false},
+      {name:"Wachhund des Erdenbaumbegräbnisses", completed:false}
+    ]
+  },
+  {
+    name: "Caelid",
+    bosses: [
+      {name:"Apostel der Götterskalpe", completed:true,deaths:0,clip:"https://youtu.be/yJcQC17ZvA8?si=m6hyzXLONaGxheWd&t=2269"},
+      {name:"Bestienmensch von Farum Azula", completed:false},
+      {name:"Dunkelkavallerist Nordost", completed:false},
+      {name:"Dunkelkavallerist Süden", completed:false},
+      {name:"Faulige Kristallianer", completed:false},
+      {name:"Fauliger Baumgeist", completed:false},
+      {name:"Fliegender Drache Greyll", completed:true,deaths:1,clip:"https://youtu.be/QehJlfSeRzM?si=TKzxnsuVP42rgEYZ&t=3332"},
+      {name:"Friedhofsschemen", completed:false},
+      {name:"Klangperlenjäger", completed:true,deaths:3,clip:"https://youtu.be/yJcQC17ZvA8?si=dbT9zWyZrckJBNrh&t=4764"},
+      {name:"Kommandant O'Neil", completed:false},
+      {name:"Kriegsmagier Hugues", completed:true,deaths:0,clip:"https://youtu.be/t7OR0p6VtvI?si=gv9qfxnsUYkGKHr6&t=9323"},
+      {name:"Magmawurm", completed:true,deaths:10,clip:"https://youtu.be/hNKFeuo8XR0?si=le6V_VSnR2gksHlS&t=7913"},
+      {name:"Nox Schwertmaid & Nox Mönch", completed:false},
+      {name:"Rasender Duellant", completed:false},
+      {name:"Reinfäule-Ritter", completed:false},
+      {name:"Schmelztiegelritter & Löwenartiges Scheusal", completed:true,deaths:0,clip:"https://youtu.be/yJcQC17ZvA8?si=x_fSkjXh066W34K8&t=8732"},
+      {name:"Sternenfallbestie", completed:true,deaths:0,clip:"https://youtu.be/t7OR0p6VtvI?si=cvHV7IQJraBBcBRT&t=5161"},
+      {name:"Sternengeißel Radahn", completed:true,deaths:3,clip:"https://youtu.be/t7OR0p6VtvI?si=K8oftmBq1xJT_keU&t=7408"},
+      {name:"Stinkender Avatar Osten", completed:false},
+      {name:"Stinkender Avatar Westen", completed:true,deaths:0,clip:"https://youtu.be/yJcQC17ZvA8?si=jo_-8ldT-NNj33jt&t=3051"},
+      {name:"Todesritenvogel", completed:true,deaths:49,clip:"https://youtu.be/5pD8dD_79IE?si=WOp-lcgOXtQ54P9B&t=3779"},
+      {name:"Verehrer der schwarzen Klinge", completed:true,deaths:6,clip:"https://youtu.be/QehJlfSeRzM?si=Hzwi1Ld28MecdfJZ&t=5037"},
+      {name:"Verfallender Ekzykes", completed:false},
+      {name:"Wachhund des Erdenbaumbegräbnisses", completed:true,deaths:0,clip:"https://youtu.be/yJcQC17ZvA8?si=Xs_a8Jo6GkjiVoX7&t=4247"},
+      {name:"Wahnsinnige Kürbisköpfe", completed:false}
+    ]
+  },
+  {
+    name: "Altus Plateau",
+    bosses: [
+      {name:"Apostel der Götterskalpe", completed:true,deaths:0,clip:"https://youtu.be/umXy4kZ8m4I?si=GCqagRLZg-o0_I3Y&t=5430"},
+      {name:"Assassine der Schwarzen Klinge (Sage's Cave)", completed:false},
+      {name:"Assassine der Schwarzen Klinge (Sainted Hero's Grave)", completed:false},
+      {name:"Baumwächter Duo", completed:true,deaths:3,clip:"https://youtu.be/umXy4kZ8m4I?si=400H4udo7R7K3mNi&t=2700"},
+      {name:"Blutadliger", completed:true,deaths:1,clip:"https://youtu.be/Fb7Yi__3-iM?si=04yIzN0p4W5yg3XZ&t=9088"},
+      {name:"Dunkelkavallerist", completed:true,deaths:0,clip:"https://youtu.be/oMQvfzRDGlw?si=yzceQKPeOKMChuaq&t=11151"},
+      {name:"Elemer von den Dornen", completed:true,deaths:1,clip:"https://youtu.be/f3vxudD0Kiw?si=1D1uUmXPkHRmEqyg&t=3237"},
+      {name:"Godefroy der Verpflanzte", completed:true,deaths:2,clip:"https://youtu.be/Fb7Yi__3-iM?si=6rTViq2QyqaTOKTQ&t=10558"},
+      {name:"Halbmenschliche Königin Gilika", completed:false},
+      {name:"Kristalliner mit Speer & Kristalliner mit Ringklinge", completed:true,deaths:0,clip:"https://youtu.be/f3vxudD0Kiw?si=oV-MI0JY8V2bziEn&t=6518"},
+      {name:"Maltöter & Miranda die faulige Blume", completed:false},
+      {name:"Nekromant Garris", completed:false},
+      {name:"Parfümeurin Tricia & Löwenartiges Scheusal", completed:false},
+      {name:"Steingräbertroll", completed:true,deaths:0,clip:"https://youtu.be/f3vxudD0Kiw?si=Up9MBoMD4q2MuITg&t=1346"},
+      {name:"Sternenfallbestie", completed:false},
+      {name:"Tibiaseefahrer", completed:true,deaths:0,clip:"https://youtu.be/aV9LkYJPlXU?si=uOAHs45hyzIP4xDd&t=9308"},
+      {name:"Uralter Drache Lansseax", completed:false},
+      {name:"Uralter Held von Zamor", completed:false},
+      {name:"Wachhund des Erdenbaumbegräbnisses", completed:false},
+      {name:"Wurmgesicht", completed:false}
+    ]
+  },
+  {
+    name: "Berg Gelmir",
+    bosses: [
+      {name:"Adliger der Götterskalpe", completed:true,deaths:5,clip:"https://youtu.be/f3vxudD0Kiw?si=vji9gKZIlRNegv8W&t=20191"},
+      {name:"Ausgewachsene Sternenfallbestie", completed:true,deaths:26,clip:"https://youtu.be/f3vxudD0Kiw?si=vR3DCtLCwSEgeWux&t=15433"},
+      {name:"Baumgeist mit Geschwüren", completed:true,deaths:0,clip:"https://youtu.be/umXy4kZ8m4I?si=Q25r0e5T-MIF2xUm&t=413"},
+      {name:"Entführer-Jungfrauen", completed:true,deaths:1,clip:"https://youtu.be/umXy4kZ8m4I?si=U0_b_fGx8yZ82eDM&t=1939"},
+      {name:"Götterverschlingende Schlange / Rykard, Fürst der Blasphemie", completed:true,deaths:3,clip:"https://youtu.be/f3vxudD0Kiw?si=47WlhuB7s3PXeZpe&t=22400"},
+      {name:"Halbmenschliche Königin Maggie", completed:true,deaths:3,clip:"https://youtu.be/Fb7Yi__3-iM?si=ACn7BzHy_Atq0VNn&t=4167"},
+      {name:"Halbmenschliche Königin Margot", completed:true,deaths:0,clip:"https://youtu.be/umXy4kZ8m4I?si=24o1asDsChwTXO2-&t=938"},
+      {name:"Heldenhafter Roter Wolf", completed:true,deaths:1,clip:"https://youtu.be/Fb7Yi__3-iM?si=W8nZ4wyYC89NvtAs&t=8235"},
+      {name:"Magmawurm", completed:true,deaths:5,clip:"https://youtu.be/Fb7Yi__3-iM?si=yWvzZYxX1iS75fSQ&t=2200"},
+      {name:"Spross der Fäulnis", completed:true,deaths:0,clip:"https://youtu.be/Fb7Yi__3-iM?si=CHouJ0_Gmo-02S_e&t=998"}
+    ]
+  },
+  {
+    name: "Leyndell, Royale Hauptstadt",
+    bosses: [
+      {name:"Drachenbaumwächter", completed:true,deaths:1,clip:"https://youtu.be/t7OR0p6VtvI?si=Bd0q-0ti8T8qykdU&t=4332"},
+      {name:"Esgar, Priester des Blutes", completed:false},
+      {name:"Godfrey, Erster Eldenfürst", completed:true,deaths:0,clip:"https://youtu.be/CiexPPDfQfQ?si=MQ2kWYPBusrQB26Z&t=3728"},
+      {name:"Grabhüterduellant", completed:false},
+      {name:"Grausame Zwillinge", completed:false},
+      {name:"Klangperlenjäger", completed:false},
+      {name:"Mohg, das Omen", completed:true,deaths:2,clip:"https://youtu.be/nPgoY3EjoAg?si=pHkWPNI9BtWJaYIG&t=7635"},
+      {name:"Morgott, König des Mals", completed:true,deaths:0,clip:"https://youtu.be/CiexPPDfQfQ?si=MgoZvNZHTIGsMyAs&t=5006"},
+      {name:"Onyxfürst", completed:true,deaths:0,clip:"https://youtu.be/umXy4kZ8m4I?si=vmhoPHZBLm6ZihnO&t=3812"},
+      {name:"Schmelztiegelritter & Schmelztiegelritter Ordovis", completed:true,deaths:5,clip:"https://youtu.be/t7OR0p6VtvI?si=HkRMHUPrPf4eBI5X&t=2534"},
+      {name:"Todesvogel", completed:true,deaths:0,clip:"https://youtu.be/umXy4kZ8m4I?si=ARu7kLDvGNoZD0L2&t=6123"}
+    ]
+  },
+  {
+    name: "Berggipfel der Riesen",
+    bosses: [
+      {name:"Apostel der Götterskalpe & Adliger der Götterskalpe", completed:false},
+      {name:"Avatar des Erdenbaums", completed:true,deaths:1,clip:"https://youtu.be/EcY-k11-1ks?si=hkjqPidPyEOFXK5J&t=1988"},
+      {name:"Baumgeist mit Geschwüren", completed:true,deaths:0,clip:"https://youtu.be/CiexPPDfQfQ?si=Zx5gatKJ4nkKVrM3&t=10004"},
+      {name:"Borealis der eisige Nebel", completed:true,deaths:2,clip:"https://youtu.be/EcY-k11-1ks?si=NAuS2RqSGPtXhppy&t=6926"},
+      {name:"Feuerriese", completed:true,deaths:0,clip:"https://youtu.be/EcY-k11-1ks?si=7Id9xy9-deeNirdQ&t=10277"},
+      {name:"Kommandant Niall", completed:true,deaths:2,clip:"https://youtu.be/EcY-k11-1ks?si=N-V49IbhxzmmC3lw&t=5273"},
+      {name:"Todesritenvogel", completed:true,deaths:0,clip:"https://youtu.be/EcY-k11-1ks?si=SgTmHf_DAimYzFY7&t=1093"},
+      {name:"Uralter Held von Zamor", completed:false},
+      {name:"Vyke, Ritter der Tafelrundfeste", completed:true,deaths:0,clip:"https://youtu.be/EcY-k11-1ks?si=GIINV7G42O9Dkoh8&t=8650"}
+    ]
+  },
+  {
+    name: "Siofra",
+    bosses: [
+      {name:"Ahnengeist", completed:true,deaths:0,clip:"https://youtu.be/8FpRzlUu26w?si=H4jkM2122fW9hFAS&t=7806"},
+      {name:"Drachenblutsoldat", completed:false},
+      {name:"Mohg, Fürst des Blutes", completed:true,deaths:21,clip:"https://youtu.be/8FpRzlUu26w?si=jWbR7_nT2b-ELPhi&t=6086"}
+    ]
+  },
+  {
+    name: "Ainsel",
+    bosses: [
+      {name:"Drachenblutsoldat von Nokstella", completed:true,deaths:0,clip:"https://youtu.be/8FpRzlUu26w?si=NTjmj1c7lmbKJ9eN&t=9792"}
+    ]
+  },
+  {
+    name: "Zerfallendes Farum Azula",
+    bosses: [
+      {name:"Bestienkleriker / Maliketh, die Schwarze Klinge", completed:true,deaths:2,clip:"https://youtu.be/WBVgtMQbDwQ?si=jaej9F4_SBjdnBi4&t=4405"},
+      {name:"Drachenlord Placidusax", completed:true,deaths:5,clip:"https://youtu.be/WBVgtMQbDwQ?si=o0DhsdqCJHN_hwDS&t=6985"},
+      {name:"Duo der Götterskalpe", completed:true,deaths:26,clip:"https://youtu.be/oMQvfzRDGlw?si=l9M3Yp_kqJzwTdLN&t=9741"}
+    ]
+  },
+  {
+    name: "Verbotene Lande",
+    bosses: [
+      {name:"Dunkelkavallerist", completed:false},
+      {name:"Schwarze Klinge Kindred", completed:true,deaths:0,clip:"https://youtu.be/CiexPPDfQfQ?si=AkHoFexI2DnT8-i7&t=7468"}
+    ]
+  },
+  {
+    name: "Nokron, Ewige Stadt",
+    bosses: [
+      {name:"Imitatorträne", completed:true,deaths:0,clip:"https://youtu.be/yaJRJY05Tho?si=r9cftlEFOBGYDcNn&t=1725"},
+      {name:"Königlicher Ahnengeist", completed:false},
+      {name:"Tapferer Gargoyle & Tapferer Gargoyle (Zwillingsklinge)", completed:true,deaths:0,clip:"https://youtu.be/yaJRJY05Tho?si=YJAkCXs7mrW6pWSz&t=2917"}
+    ]
+  },
+  {
+    name: "Tiefenwurzel-Tiefen",
+    bosses: [
+      {name:"Fia's Champions", completed:true,deaths:0,clip:"https://youtu.be/nPgoY3EjoAg?si=bD-QkgbgZSbBp1vj&t=204"},
+      {name:"Lichdrache Fortissax", completed:false},
+      {name:"Schmelztiegelritter Siluria", completed:false}
+    ]
+  },
+  {
+    name: "Fäulnissee",
+    bosses: [
+      {name:"Astel, Ausgeburt des Abgrunds", completed:false},
+      {name:"Drachenblutsoldat", completed:false}
+    ]
+  },
+  {
+    name: "Geweihtes Schneefeld",
+    bosses: [
+      {name:"Astel, Sterne der Finsternis", completed:true,deaths:5,clip:"https://youtu.be/CQW-eaJgK50?si=mwDdKHc2uzd1L5Td&t=2822"},
+      {name:"Dunkelkavallerist (Duo)", completed:false},
+      {name:"Großer Lindwurm Theodorix", completed:false},
+      {name:"Kreuzfahrerscheusal", completed:false},
+      {name:"Stinkender Avatar", completed:false},
+      {name:"Stinkender Grabhüterduellant", completed:false},
+      {name:"Todesritenvogel", completed:false},
+      {name:"Verirrte Imitatorträne", completed:false}
+    ]
+  },
+  {
+    name: "Haligbaum",
+    bosses: [
+      {name:"Loretta, Ritterin des Haligbaums", completed:true,deaths:1,clip:"https://youtu.be/CQW-eaJgK50?si=EmR35Lj94fuGC1Pl&t=8212"},
+      {name:"Malenia, Klinge von Miquella", completed:true,deaths:117,clip:"https://youtu.be/rYeDE6eB77c?si=ErHgqr0B3sG0M5WT&t=18590"}
+    ]
+  },
+  {
+    name: "Leyndell, Aschene Hauptstadt",
+    bosses: [
+      {name:"Godfrey, Erster Eldenfürst (Hoarah Loux)", completed:true,deaths:25,clip:"https://youtu.be/iq5B46m51eg?si=v_TFletwqEIXzr2J&t=9699"},
+      {name:"Sir Gideon Ofnir, der Allwissende", completed:true,deaths:3,clip:"https://youtu.be/iq5B46m51eg?si=O1_UgQgbzoTQc2xr&t=5040"}
+    ]
+  },
+  {
+    name: "Eldenthron",
+    bosses: [
+      {name:"Radagon von der Goldenen Ordnung / Eldenbestie", completed:true,deaths:10,clip:"https://youtu.be/40VNOPiUmMY?si=PgSU1-Qul2w0mbK5&t=3210"}
+    ]
+  },
+
+  {
+    name: "Gravesite Plain (DLC)",
+    bosses: [
+      {name:"Blutunhold-Anführer", completed:false},
+      {name:"Geisterflammendrache", completed:false},
+      {name:"Göttliche Bestie - Tanzender Löwe", completed:true,deaths:4,clip:"https://youtu.be/40VNOPiUmMY?si=hKo7J6T213eolmNT&t=9280"},
+      {name:"Halbmenschen-Schwertmeister Onze", completed:false},
+      {name:"Rellana, Zwillings-Mondritterin", completed:true,deaths:11,clip:"https://youtu.be/40VNOPiUmMY?si=MHQQniiOPYpWWgTw&t=15129"},
+      {name:"Ritter des Einsamen Kerkers", completed:true,deaths:3,clip:"https://youtu.be/40VNOPiUmMY?si=LU3flYHN4oBn7H02&t=4740"},
+      {name:"Roter Bär", completed:false}
+    ]
+  },
+  {
+    name: "Scadu Altus (DLC)",
+    bosses: [
+      {name:"Fluchklingen Labirith", completed:false},
+      {name:"Fürst Ymir, Mutter der Finger", completed:true,deaths:0,clip:"https://youtu.be/XDbb2id57qg?si=UO-jRXun5nfVagyu&t=1993"},
+      {name:"Geisterflammendrache", completed:true,deaths:1,clip:"https://youtu.be/l3qsArOJioU?si=gWwoHPdmN1p-OSzb&t=2304"},
+      {name:"Goldenes Nilpferd", completed:true,deaths:4,clip:"https://youtu.be/ZNewyD2Acfk?si=2JlVp1ZDEqAfS1EJ&t=2319"},
+      {name:"Jori, Ältester Inquisitor", completed:true,deaths:1,clip:"https://youtu.be/y6wnXYcnQ60?si=xLQ64-xXEYwAe5Rc&t=5830"},
+      {name:"Messmer der Pfähler + Böse Schlange Messmer", completed:true,deaths:133,clip:"https://youtu.be/ZNewyD2Acfk?si=hSVpPJS1aXl0CoxT&t=19191"},
+      {name:"Metyr, Mutter der Finger", completed:true,deaths:1,clip:"https://youtu.be/XDbb2id57qg?si=_kgMpqYS9CNUGSAQ&t=1650"},
+      {name:"Rakshasa", completed:false},
+      {name:"Ralva der große rote Bär", completed:false},
+      {name:"Schwarzer Ritter Edredd", completed:false},
+      {name:"Schwarzer Ritter Garrew", completed:false},
+      {name:"Todesritter", completed:false},
+      {name:"Trockenblatt Dane", completed:false}
+    ]
+  },
+  {
+    name: "Rauh Base (DLC)",
+    bosses: [
+      {name:"Rugalea der große rote Bär", completed:false},
+      {name:"Todesritter", completed:false}
+    ]
+  },
+  {
+    name: "Cerulean Coast (DLC)",
+    bosses: [
+      {name:"Fäulnisritter", completed:true,deaths:12,clip:"https://youtu.be/XDbb2id57qg?si=0yiGhUt4wJrkCNs_&t=5114"},
+      {name:"Geisterflammendrache", completed:true,deaths:0,clip:"https://youtu.be/PpwTaqxf-zk?si=HEvXQxZxbUn68DBp&t=2840"},
+      {name:"Halbmenschen-Königin Marigga", completed:false},
+      {name:"Tänzerin von Ranah", completed:false}
+    ]
+  },
+  {
+    name: "Charo's Hidden Grave (DLC)",
+    bosses: [
+      {name:"Kläger", completed:true,deaths:1,clip:"https://youtu.be/avX4RwZHwfM?si=LgXOveO4o1GzD3l_&t=2167"},
+      {name:"Todesritenvogel", completed:true,deaths:1,clip:"https://youtu.be/avX4RwZHwfM?si=BBEtACo8qPVjpodU&t=2596"}
+    ]
+  },
+  {
+    name: "Jagged Peak (DLC)",
+    bosses: [
+      {name:"Bayle der Schreckliche", completed:true,deaths:13,clip:"https://youtu.be/avX4RwZHwfM?si=1h7c8SE3C-ffJs6w&t=8808"},
+      {name:"Klingengipfel-Drachling", completed:true,deaths:0,clip:"https://youtu.be/XDbb2id57qg?si=EcUyG57zpJHeNVGz&t=7280"},
+      {name:"Klingengipfel-Drachling", completed:true,deaths:0,clip:"https://youtu.be/avX4RwZHwfM?si=KLO0jWRzrG4GoBxt&t=3401"},
+      {name:"Uralter Drache Senessax", completed:true,deaths:8,clip:"https://youtu.be/avX4RwZHwfM?si=rRxHhQpVz3YP1wdF&t=5771"},
+      {name:"Uralter Drachenmensch", completed:true,deaths:0,clip:"https://youtu.be/XDbb2id57qg?si=IHatpCVJzXXUaidS&t=6934"}
+    ]
+  },
+  {
+    name: "Abyssal Woods (DLC)",
+    bosses: [
+      {name:"Midra, Herr der Rasenden Flamme", completed:true,deaths:10,clip:"https://youtu.be/y6wnXYcnQ60?si=1ABOYaXzihPL7Okp&t=10574"}
+    ]
+  },
+  {
+    name: "Scaduview (DLC)",
+    bosses: [
+      {name:"Avatar des Scadubaums", completed:true,deaths:21,clip:"https://youtu.be/1gXIl_ZisGU?si=K1NiIgSjOrWxbbpD&t=9785"},
+      {name:"Baumwächter", completed:true,deaths:0,clip:"https://youtu.be/1gXIl_ZisGU?si=JiygHH_cpFtpslUc&t=1165"},
+      {name:"Baumwächter", completed:true,deaths:0,clip:"https://youtu.be/1gXIl_ZisGU?si=nzgznVaVT6zBJvsr&t=1380"},
+      {name:"Kommandant Gaius", completed:true,deaths:20,clip:"https://youtu.be/l3qsArOJioU?si=zBBK04WsPD19O1Ua&t=8071"},
+      {name:"Sternenfallbestie", completed:true,deaths:2,clip:"https://youtu.be/1gXIl_ZisGU?si=8-YL7Sc7c5C1B-Ul&t=2327"}
+    ]
+  },
+  {
+    name: "Ancient Ruins of Rauh (DLC)",
+    bosses: [
+      {name:"Göttliche Bestie - Tanzender Löwe", completed:false},
+      {name:"Romina, Heilige der Knospe", completed:true,deaths:4,clip:"https://youtu.be/0UmqsaWsq84?si=LHw0cVp6zTHW8dcq&t=4884"}
+    ]
+  },
+  {
+    name: "Enir-Ilim (DLC)",
+    bosses: [
+      {name:"Radahn, versprochener Gemahl + Radahn, Miquellas Gemahl", completed:true,deaths:200,clip:"https://youtu.be/mROzzhOwzrg?si=l00IP-JfpyddqeTo&t=14863"}
+    ]
+  }
+      ]
+  },
+  
+  bloodborne: {
+    status: "gespielt",
+    cover: "covers/bloodborne.jpg",
+    name:"Bloodborne", 
+    deaths:193,
+    notes: "First Time ohne BSG gemacht",
+    sections:[
+      { name:"Hauptspiel", bosses:[
+        {name:"Cleric Beast",completed:true,deaths:1,clip:"https://youtu.be/ai58t1mshoI?si=_rk6RDPLIxGhclcf&t=12621",thumbnail:"BossNr1.png"},
+        {name:"Father Gascoigne",completed:true,deaths:1,clip:"https://youtu.be/ai58t1mshoI?si=D63v-Hd5MZ7hLll7&t=13550",thumbnail:"BossNr2.png"},
+        {name:"Blood-starved Beast",completed:true,deaths:8,clip:"https://youtu.be/ai58t1mshoI?si=U8r88_7CfQVnyxJw&t=29748",thumbnail:"BossNr3.png"},
+        {name:"Vicar Amelia",completed:true,deaths:7,clip:"https://youtu.be/UneiV9_wrCM?si=tabA8RXSEu3l_Oqq&t=7672",thumbnail:"BossNr4.png"},
+        {name:"Witch of Hemwick",completed:true,deaths:0,clip:"https://youtu.be/UneiV9_wrCM?si=NeU4cg48iJRR8l7f&t=11131",thumbnail:"BossNr5.png"},
+        {name:"Darkbeast Paarl",completed:true,deaths:0,clip:"https://youtu.be/UneiV9_wrCM?si=yELGrgTP-1ASift-&t=17939",thumbnail:"BossNr6.png"},
+        {name:"Shadow of Yharnam",completed:true,deaths:1,clip:"https://youtu.be/UneiV9_wrCM?si=EuAb7JRcZGfNg0eo&t=26093",thumbnail:"BossNr7.png"},
+        {name:"Rom, the Vacuous Spider",completed:true,deaths:2,clip:"https://youtu.be/UneiV9_wrCM?si=iH4_JlCISjA3kh_k&t=30669",thumbnail:"BossNr8.png"},
+        {name:"The One Reborn",completed:true,deaths:0,clip:"https://youtu.be/ILmiW7Q8_VI?si=wqhP9WOFWZQgRBOt&t=3346",thumbnail:"BossNr9.png"},
+        {name:"Micolash, Host of the Nightmare",completed:true,deaths:4,clip:"https://youtu.be/ExFGOCH1rK8?si=w4pwZUro8cNDWVhK&t=6161",thumbnail:"BossNr10.png"},
+        {name:"Celestial Emissary",completed:true,deaths:0,clip:"https://youtu.be/6aSr5Kv0eOM?si=oz6cnky4WPWpgucn&t=6707",thumbnail:"BossNr17.png"},
+        {name:"Ebrietas, Daughter of the Cosmos",completed:true,deaths:3,clip:"https://youtu.be/6aSr5Kv0eOM?si=l9j07jbdyR_qNkHy&t=7900",thumbnail:"BossNr18.png"},
+        {name:"Martyr Logarius",completed:true,deaths:1,clip:"https://youtu.be/6aSr5Kv0eOM?si=Pe03-prnJZb4Bj67&t=3818",thumbnail:"BossNr16.png"},
+        {name:"Amygdala",completed:true,deaths:0,clip:"https://youtu.be/6aSr5Kv0eOM?si=IKBUuco72tzCRmpi&t=10240",thumbnail:"BossNr19.png"},
+        {name:"Mergo's Wet Nurse",completed:true,deaths:0,clip:"https://youtu.be/T7gs-CwzKCs?si=9N5-OIoeQmELhjmn&t=2088",thumbnail:"BossNr11.png"},
+        {name:"Gehrman, the First Hunter",completed:true,deaths:0,clip:"https://youtu.be/9x3xRrB_iFg?si=tI4CeuvItbakmZ6H&t=3324",thumbnail:"BossNr21.png"}
+      ]},
+      { name:"DLC The Old Hunters", bosses:[
+        {name:"Ludwig, The Holy Blade",completed:true,deaths:7,clip:"https://youtu.be/T7gs-CwzKCs?si=JDDOHdN4KgsN0-BK&t=10856",thumbnail:"BossNr12.png"},
+        {name:"Laurence, the First Vicar",completed:true,deaths:16,clip:"https://youtu.be/9x3xRrB_iFg?si=ia-72Gj4K6irRLBS&t=2587",thumbnail:"BossNr20.png"},
+        {name:"Living Failures",completed:true,deaths:0,clip:"https://youtu.be/T7gs-CwzKCs?si=wvqNYRDDGv8bZMWI&t=15511",thumbnail:"BossNr13.png"},
+        {name:"Lady Maria of the Astral Clocktower",completed:true,deaths:8,clip:"https://youtu.be/T7gs-CwzKCs?si=THRLe1i58IDnIJFX&t=20294",thumbnail:"BossNr14.png"},
+        {name:"Orphan of Kos",completed:true,deaths:28,clip:"https://youtu.be/MaujOfRmMIA?si=dD3-HnqSk0FtPOYA&t=7290",thumbnail:"BossNr15.png"}
+      ]}
+    ]
+  },
+
+  darksouls1: {
+    status: "gespielt",
+    cover: "covers/darksouls1.jpg",
+    name:"Dark Souls 1", 
+    deaths:22,
+    notes: "Dieser Run wurde wegen einem Event richtung perfektion gebracht",
+    sections:[
+      { name:"Hauptspiel", bosses:[
+        {name:"Asylum Demon",completed:true,deaths:0,clip:"https://youtu.be/q1pxFjOxJUI?si=0lRe2qUtQdeOX-h7&t=385",thumbnail:""},
+        {name:"Taurus Demon",completed:true,deaths:0,clip:"https://youtu.be/q1pxFjOxJUI?si=Fd0S2TW9TYSApoIC&t=2049",thumbnail:""},
+        {name:"Bell Gargoyles",completed:true,deaths:0,clip:"https://youtu.be/q1pxFjOxJUI?si=AFIXlZu6510uaUMt&t=5465",thumbnail:""},
+        {name:"Gaping Dragon",completed:true,deaths:0,clip:"https://youtu.be/q1pxFjOxJUI?si=jKz5UFbIPmuE4peH&t=12424",thumbnail:""},
+        {name:"Chaos Witch Quelaag",completed:true,deaths:0,clip:"https://youtu.be/q1pxFjOxJUI?si=zgChMT4HDB47pxDL&t=15010",thumbnail:""},
+        {name:"Moonlight Butterfly",completed:true,deaths:0,clip:"https://youtu.be/q1pxFjOxJUI?si=hpUgzPD40tm0aBLO&t=5057",thumbnail:""},
+        {name:"Iron Golem",completed:true,deaths:0,clip:"https://youtu.be/Aj1OwzvPZ5s?si=yyrg768lWM63SJVd&t=3028",thumbnail:""},
+        {name:"Ornstein & Smough",completed:true,deaths:0,clip:"https://youtu.be/Aj1OwzvPZ5s?si=Ebv_tdbN_8RHeY07&t=12292",thumbnail:""},
+        {name:"Great Grey Wolf Sif",completed:true,deaths:0,clip:"https://youtu.be/Aj1OwzvPZ5s?si=isOzgc7rfAkyNmsc&t=958",thumbnail:""},
+        {name:"Stray Demon",completed:true,deaths:2,clip:"https://youtu.be/q1pxFjOxJUI?si=au2F6WCg745zf1JX&t=23347",thumbnail:""},
+        {name:"Gravelord Nito",completed:true,deaths:1,clip:"https://youtu.be/wcrNwDU3Tzs?si=ajCie5FKXBU8JcT1&t=18462",thumbnail:""},
+        {name:"Seath the Scaleless",completed:true,deaths:1,clip:"https://youtu.be/wcrNwDU3Tzs?si=vv8VOLzzrU0o0vlw&t=5148",thumbnail:""},
+        {name:"Four Kings",completed:true,deaths:0,clip:"https://youtu.be/Aj1OwzvPZ5s?si=u0cxkZTGwF-9GdEY&t=5783",thumbnail:""},
+        {name:"Ceaseless Discharge",completed:true,deaths:0,clip:"https://youtu.be/q1pxFjOxJUI?si=tFCqbsgqaCH-d3hf&t=15584",thumbnail:""},
+        {name:"Demon Firesage",completed:true,deaths:0,clip:"https://youtu.be/wcrNwDU3Tzs?si=WYz34ntxB3edt30c&t=10305",thumbnail:""},
+        {name:"Crossbreed Priscilla",completed:true,deaths:0,clip:"https://youtu.be/Aj1OwzvPZ5s?si=XxtOd3D3v69GqJ1p&t=16705",thumbnail:""},
+        {name:"Dark Sun Gwyndolin",completed:true,deaths:0,clip:"https://youtu.be/wcrNwDU3Tzs?si=GFAvamRxsZF0loh_&t=1617",thumbnail:""},
+        {name:"Gwyn, Lord of Cinder",completed:true,deaths:0,clip:"https://youtu.be/wcrNwDU3Tzs?si=HivJ21pFoVqIplmd&t=24759",thumbnail:""}
+      ]},
+      { name:"DLC Artorias of the Abyss", bosses:[
+        {name:"Sanctuary Guardian",completed:true,deaths:0,clip:"https://youtu.be/wcrNwDU3Tzs?si=hjBUYulP9jniBlbV&t=5705",thumbnail:""},
+        {name:"Knight Artorias",completed:true,deaths:3,clip:"https://youtu.be/wcrNwDU3Tzs?si=3ZkgqZCSnUI3m1GU&t=8260",thumbnail:""},
+        {name:"Black Dragon Kalameet",completed:true,deaths:0,clip:"https://youtu.be/wcrNwDU3Tzs?si=Sr_DdpxOc8qC-T2a&t=21804",thumbnail:""},
+        {name:"Manus, Father of the Abyss",completed:true,deaths:0,clip:"https://youtu.be/wcrNwDU3Tzs?si=sKxKIJqxSuVZ0i_W&t=20722",thumbnail:""}
+      ]}
+    ]
+  },
+
+  darksouls2: {
+    status: "gespielt",
+    cover: "covers/darksouls2.jpg",
+    name:"Dark Souls 2", 
+    deaths:0,
+    notes: "Leider sind die VODs nicht mehr vorhanden, wodruch die Infos fehlen, aber wir wissen das Sie es geschafft hat",
+    sections:[
+      { name:"Hauptspiel", bosses:[
+        {name:"The Last Giant",completed:true},{name:"The Pursuer",completed:true},{name:"Dragonrider",completed:true},{name:"Old Dragonslayer",completed:true},{name:"Flexile Sentry",completed:true},{name:"Ruin Sentinels",completed:true},{name:"Belfry Gargoyles",completed:true},{name:"Lost Sinner",completed:true},{name:"Executioner's Chariot",completed:true},{name:"Skeleton Lords",completed:true},{name:"Covetous Demon",completed:true},{name:"Mytha, the Baneful Queen",completed:true},{name:"Smelter Demon",completed:true},{name:"Old Iron King",completed:true},{name:"Scorpioness Najka",completed:true},{name:"Royal Rat Vanguard",completed:true},{name:"Royal Rat Authority",completed:true},{name:"The Duke's Dear Freja",completed:true},{name:"Prowling Magus and Congregation",completed:true},{name:"The Rotten",completed:true},{name:"Dragonrider (Twin)",completed:true},{name:"Looking Glass Knight",completed:true},{name:"Demon of Song",completed:true},{name:"Velstadt, the Royal Aegis",completed:true},{name:"Vendrick",completed:true},{name:"Guardian Dragon",completed:true},{name:"Ancient Dragon",completed:true},{name:"Giant Lord",completed:true},{name:"Throne Watcher and Defender",completed:true},{name:"Nashandra",completed:true},{name:"Aldia, Scholar of the First Sin",completed:true},{name:"Darklurker",completed:true}
+      ]},
+      { name:"DLC Crown of the Sunken King", bosses:[
+        {name:"Elana, the Squalid Queen",completed:true},{name:"Sinh, the Slumbering Dragon",completed:true},{name:"Graverobber, Varg, and Cerah",completed:true}
+      ]},
+      { name:"DLC Crown of the Old Iron King", bosses:[
+        {name:"Fume Knight",completed:true},{name:"Sir Alonne",completed:true},{name:"Blue Smelter Demon",completed:true}
+      ]},
+      { name:"DLC Crown of the Ivory King", bosses:[
+        {name:"Aava, the King's Pet",completed:true},{name:"Burnt Ivory King",completed:true},{name:"Lud and Zallen, the King's Pets",completed:true}
+      ]}
+    ]
+  },
+
+  darksouls3: {
+    status: "gespielt",
+    cover: "covers/darksouls3.jpg",
+    name:"Dark Souls 3", 
+    deaths:543,
+    notes: "First Time ohne BSG gemacht",
+    sections:[
+      { name:"Hauptspiel", bosses:[
+        {name:"Iudex Gundyr",completed:true,deaths:6,clip:"https://youtu.be/2X4JCocPKLo?si=WTB5oQ8DQqUCUUH6&t=2180"},
+        {name:"Vordt of the Boreal Valley",completed:true,deaths:4,clip:"https://youtu.be/2X4JCocPKLo?si=_4KdQuzuMSpsBZsp&t=13294"},
+        {name:"Curse-Rotted Greatwood",completed:true,deaths:1,clip:"https://youtu.be/2X4JCocPKLo?si=d7UaYVb9L2R8dDhh&t=16261"},
+        {name:"Crystal Sage",completed:true,deaths:2,clip:"https://youtu.be/2X4JCocPKLo?si=YPmJK5vWWtAmOiGx&t=21121"},
+        {name:"Abyss Watchers",completed:true,deaths:4,clip:"https://youtu.be/2X4JCocPKLo?si=NZd40VtQU3kwYfFg&t=40843"},
+        {name:"Deacons of the Deep",completed:true,deaths:1,clip:"https://youtu.be/2X4JCocPKLo?si=Bapg_t_x9gh8_N9g&t=32000"},
+        {name:"High Lord Wolnir",completed:true,deaths:2,clip:"https://youtu.be/jSuqW82Fzh8?si=5EK3FpEaz6rw9zpl&t=4578"},
+        {name:"Old Demon King",completed:true,deaths:1,clip:""},
+        {name:"Pontiff Sulyvahn",completed:true,deaths:19,clip:"https://youtu.be/jSuqW82Fzh8?si=yh37UdSBzZtgzIQb&t=14403"},
+        {name:"Yhorm the Giant",completed:true,deaths:3,clip:"https://youtu.be/jSuqW82Fzh8?si=U_xzyB7j7enxpjY1&t=32365"},
+        {name:"Aldrich, Devourer of Gods",completed:true,deaths:28,clip:"https://youtu.be/jSuqW82Fzh8?si=q0I_DWkW6R1jBN8X&t=23720"},
+        {name:"Dancer of the Boreal Valley",completed:true,deaths:5,clip:"https://youtu.be/jSuqW82Fzh8?si=1X89QNDGGBf2GIcI&t=34133"},
+        {name:"Dragonslayer Armour",completed:true,deaths:7,clip:"https://youtu.be/Ud7r6LLTFKo?si=lRbL-oHgb7whJRtP&t=1424"},
+        {name:"Oceiros, the Consumed King",completed:true,deaths:1,clip:""},
+        {name:"Champion Gundyr",completed:true,deaths:1,clip:"https://youtu.be/UoBpFwu1rPA?si=WH5C7XxeP3afpH9f&t=13989"},
+        {name:"Lothric, Younger Prince",completed:true,deaths:55,clip:"https://youtu.be/Ud7r6LLTFKo?si=YgmgwMsfViP3CHbE&t=23161"},
+        {name:"Ancient Wyvern",completed:true,deaths:1,clip:"https://youtu.be/UoBpFwu1rPA?si=gqrl-OxLVFF1oQzN&t=22755"},
+        {name:"Nameless King",completed:true,deaths:10,clip:""},
+        {name:"Soul of Cinder",completed:true,deaths:121,clip:"https://youtu.be/UoBpFwu1rPA?si=WjjpYtoGULPFK3fo&t=10434"}
+      ]},
+      { name:"DLC Painted World of Ariandel", bosses:[
+        {name:"Champion's Gravetender & Gravetender Greatwolf",completed:true,deaths:1,clip:""},
+        {name:"Sister Friede",completed:true,deaths:1,clip:""}
+      ]},
+      { name:"DLC The Ringed City", bosses:[
+        {name:"Demon in Pain & Demon Prince",completed:true,deaths:1,clip:""},
+        {name:"Halflight, Spear of the Church",completed:true,deaths:1,clip:""},
+        {name:"Darkeater Midir",completed:true,deaths:1,clip:""},
+        {name:"Slave Knight Gael",completed:true,deaths:1,clip:""}
+      ]}
+    ]
+  }
+};
+
+// ─── HELPERS ─────────────────────────────────────────────
+
+function getYouTubeID(url) {
+  try {
+    const u = new URL(url);
+    if(u.hostname.includes("youtube.com")) return u.searchParams.get("v");
+    if(u.hostname.includes("youtu.be")) return u.pathname.split("/")[1].split("?")[0];
+  } catch(e) {}
+  return null;
+}
+
+function isYouTube(url) { return url && (url.includes("youtube") || url.includes("youtu.be")); }
+function isTwitch(url)  { return url && url.includes("twitch.tv"); }
+
+function makeBossRow(boss, gameName) {
+  const row = document.createElement("div");
+  row.className = "boss-row";
+  row.dataset.bossName = boss.name.toLowerCase();
+  row.dataset.game = gameName;
+
+  // Status icon
+  const status = document.createElement("span");
+  status.className = "boss-status " + (boss.completed ? "done" : "undone");
+  status.textContent = boss.completed ? "✔" : "✖";
+  row.appendChild(status);
+
+  // Boss name
+  const nameEl = document.createElement("span");
+  nameEl.className = "boss-name " + (boss.completed ? "done-text" : "undone-text");
+  nameEl.textContent = boss.name;
+  row.appendChild(nameEl);
+
+  // Actions area
+  const actions = document.createElement("div");
+  actions.className = "boss-actions";
+
+  // Deaths badge (only if deaths field exists and boss completed)
+  if(boss.completed && typeof boss.deaths === "number") {
+    const badge = document.createElement("span");
+    badge.className = "boss-deaths-badge";
+    badge.textContent = "☠ " + boss.deaths;
+    actions.appendChild(badge);
+  }
+
+  // Clip button
+  if(boss.clip) {
+    const btn = document.createElement("a");
+    btn.href = boss.clip;
+    btn.target = "_blank";
+    btn.rel = "noopener noreferrer";
+
+    if(isYouTube(boss.clip)) {
+      btn.className = "clip-btn yt-btn";
+      btn.innerHTML = YT_SVG;
+      btn.title = "YouTube Clip";
+    } else if(isTwitch(boss.clip)) {
+      btn.className = "clip-btn tw-btn";
+      btn.innerHTML = TW_SVG;
+      btn.title = "Twitch Clip";
+    } else {
+      btn.className = "clip-btn yt-btn";
+      btn.innerHTML = YT_SVG;
+      btn.title = "VOD ansehen";
+    }
+    actions.appendChild(btn);
+  }
+
+  if(actions.children.length > 0) row.appendChild(actions);
+
+  return row;
+}
+
+// ─── GLOBAL STATS ────────────────────────────────────────
+
+function computeGlobalStats() {
+  let total = 0, done = 0;
+  Object.values(games).forEach(g => {
+    g.sections.forEach(s => {
+      s.bosses.forEach(b => { total++; if(b.completed) done++; });
+    });
+  });
+  return { total, done, pct: Math.round((done/total)*100) };
+}
+
+// ─── BUILD PROGRESS BARS ─────────────────────────────────
+
+function buildProgressBar(pct) {
+  const wrap = document.createElement("span");
+  wrap.className = "prog-bar";
+  const fill = document.createElement("span");
+  fill.className = "prog-fill";
+  fill.style.width = "0%";
+  setTimeout(() => fill.style.width = pct + "%", 100);
+  wrap.appendChild(fill);
+  return wrap;
+}
+
+// ─── TROPHY TICKER ───────────────────────────────────────
+
+const tickerLeftEl  = document.getElementById("trophy-ticker-left");
+const tickerRightEl = document.getElementById("trophy-ticker-right");
+const tickerLeftTrack  = document.getElementById("trophy-ticker-left-track");
+const tickerRightTrack = document.getElementById("trophy-ticker-right-track");
+
+function buildTrophyList(trophies) {
+  // Liste doppelt rendern, damit die Endlosschleife (translateY -50%) nahtlos ist
+  const frag = document.createDocumentFragment();
+  const renderOnce = () => {
+    trophies.forEach(t => {
+      const item = document.createElement("div");
+      item.className = "trophy-item " + (t.completed ? "unlocked" : "locked");
+      item.textContent = t.name;
+      frag.appendChild(item);
+    });
+  };
+  renderOnce();
+  renderOnce();
+  return frag;
+}
+
+function showTrophyTickers(game) {
+  const trophies = game.trophies || [];
+  if(trophies.length === 0) {
+    hideTrophyTickers();
+    return;
+  }
+
+  const locked   = trophies.filter(t => !t.completed);
+  const unlocked = trophies.filter(t => t.completed);
+
+  // Mäßige, gleichmäßige Laufgeschwindigkeit statt fixer Dauer für alle Listen
+  const speed = list => Math.max(20, list.length * 3.5) + "s";
+
+  tickerLeftTrack.innerHTML = "";
+  tickerRightTrack.innerHTML = "";
+
+  if(locked.length > 0) {
+    tickerLeftTrack.appendChild(buildTrophyList(locked));
+    tickerLeftTrack.style.animationDuration = speed(locked);
+    tickerLeftEl.classList.add("active");
+  } else {
+    tickerLeftEl.classList.remove("active");
+  }
+
+  if(unlocked.length > 0) {
+    tickerRightTrack.appendChild(buildTrophyList(unlocked));
+    tickerRightTrack.style.animationDuration = speed(unlocked);
+    tickerRightEl.classList.add("active");
+  } else {
+    tickerRightEl.classList.remove("active");
+  }
+}
+
+function hideTrophyTickers() {
+  tickerLeftEl.classList.remove("active");
+  tickerRightEl.classList.remove("active");
+  tickerLeftTrack.innerHTML = "";
+  tickerRightTrack.innerHTML = "";
+}
+
+// ─── FENSTER ─────────────────────────────────────────────
+
+let lastFocus = null;
+
+function openModal(modal) {
+  lastFocus = document.activeElement;
+  modal.classList.add("open");
+  document.body.classList.add("modal-open");
+  modal.querySelector(".modal-body").scrollTop = 0;
+  modal.querySelector(".modal-close").focus();
+}
+
+function closeModals() {
+  const open = document.querySelector(".modal.open");
+  if(!open) return;
+  open.classList.remove("open");
+  document.body.classList.remove("modal-open");
+  hideTrophyTickers();
+  if(lastFocus) lastFocus.focus();
+}
+
+document.querySelectorAll(".modal").forEach(m => {
+  m.addEventListener("click", e => {
+    if(e.target === m || e.target.closest(".modal-close")) closeModals();
+  });
+});
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeModals(); });
+document.getElementById("open-datenschutz").addEventListener("click", () => {
+  openModal(document.getElementById("datenschutz-modal"));
+});
+
+// ─── SPIELKARTEN ─────────────────────────────────────────
+
+function gameTotals(game) {
+  let done = 0, total = 0;
+  game.sections.forEach(s => {
+    done  += s.bosses.filter(b=>b.completed).length;
+    total += s.bosses.length;
+  });
+  return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+function createGame(gameKey) {
+  const game = games[gameKey];
+  const t = gameTotals(game);
+  const trophies = game.trophies || [];
+
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "game-card";
+
+  const cover = document.createElement("span");
+  cover.className = "game-cover";
+  cover.textContent = "⚔";
+  if(game.cover) {
+    const img = document.createElement("img");
+    img.alt = "";
+    img.onerror = () => img.remove(); // Bild fehlt: Platzhalter bleibt
+    img.src = game.cover;
+    cover.appendChild(img);
+  }
+  card.appendChild(cover);
+
+  const info = document.createElement("span");
+  info.className = "game-card-info";
+  const addLine = (cls, text) => {
+    const el = document.createElement("span");
+    el.className = cls;
+    el.textContent = text;
+    info.appendChild(el);
+  };
+  addLine("game-card-name", game.name);
+  addLine("game-card-stat", `${t.done}/${t.total} Bosse · ${t.pct}%`);
+  info.appendChild(buildProgressBar(t.pct));
+  if(trophies.length > 0) {
+    addLine("game-card-stat", `${trophies.filter(x => x.completed).length}/${trophies.length} Trophäen`);
+  }
+  card.appendChild(info);
+
+  card.addEventListener("click", () => showGame(game));
+
+  const target = { aktuell: "current-games", gespielt: "played-games" }[game.status] || "upcoming-games";
+  document.getElementById(target).appendChild(card);
+}
+
+// ─── SPIELDETAILS ────────────────────────────────────────
+
+function showGame(game) {
+  const totalPct = gameTotals(game).pct;
+  const inner = document.getElementById("game-modal-body");
+  inner.innerHTML = "";
+  document.getElementById("game-modal-title").textContent = game.name;
+
+  // Deaths
+  const deathEl = document.createElement("div");
+  deathEl.className = "deaths-display";
+  deathEl.innerHTML = `☠ Tode insgesamt: <strong style="margin-left:6px">${game.deaths}</strong>`;
+  inner.appendChild(deathEl);
+
+ if(game.notes) {
+  const notesEl = document.createElement("div");
+  notesEl.className = "game-notes";
+  notesEl.textContent = game.notes;
+  inner.appendChild(notesEl);
+}
+  
+  // Global progress
+  const gLabel = document.createElement("div");
+  gLabel.className = "prog-label";
+  gLabel.textContent = "Gesamtfortschritt";
+  inner.appendChild(gLabel);
+  inner.appendChild(buildProgressBar(totalPct));
+  const gPct = document.createElement("div");
+  gPct.className = "prog-pct";
+  gPct.textContent = totalPct + "%";
+  inner.appendChild(gPct);
+
+  // Sections
+  game.sections.forEach(section => {
+    const secDone  = section.bosses.filter(b=>b.completed).length;
+    const secTotal = section.bosses.length;
+    const secPct   = Math.round((secDone/secTotal)*100);
+
+    const stitle = document.createElement("div");
+    stitle.className = "section-title";
+    stitle.textContent = section.name;
+    inner.appendChild(stitle);
+
+    const sBar = buildProgressBar(secPct);
+    inner.appendChild(sBar);
+    const sPct = document.createElement("div");
+    sPct.className = "prog-pct";
+    sPct.textContent = `${secDone}/${secTotal} · ${secPct}%`;
+    inner.appendChild(sPct);
+
+    // Boss list sorted: done first
+    const sorted = [...section.bosses].sort((a,b) => b.completed - a.completed);
+    sorted.forEach(boss => {
+      inner.appendChild(makeBossRow(boss, game.name));
+    });
+  });
+
+  openModal(document.getElementById("game-modal"));
+  showTrophyTickers(game);
+}
+
+// ─── INIT ────────────────────────────────────────────────
+
+const gameOrder = ["silksong","sekiro","liesofp","hollowknight","eldenring","bloodborne","darksouls1","darksouls2","darksouls3"];
+gameOrder.forEach(k => createGame(k));
+
+// Hinweis, wenn kein Spiel den Status "aktuell" hat
+const currentBox = document.getElementById("current-games");
+if(!currentBox.children.length) {
+  currentBox.innerHTML = '<div class="current-empty">Aktuell wird kein Spiel gespielt</div>';
+}
+
+// Global stat
+const gs = computeGlobalStats();
+document.getElementById("hero-global-stat").textContent = `${gs.done} / ${gs.total} Bosse besiegt · ${gs.pct}%`;
+
+// ─── EMBERS ──────────────────────────────────────────────
+
+const bgScene = document.getElementById("bg-scene");
+for(let i = 0; i < 25; i++) {
+  const e = document.createElement("div");
+  e.className = "ember";
+  e.style.left = Math.random()*100 + "vw";
+  e.style.animationDelay = Math.random()*18 + "s";
+  e.style.animationDuration = (12 + Math.random()*16) + "s";
+  e.style.setProperty("--drift", (Math.random()*80 - 40) + "px");
+  e.style.width = e.style.height = (1 + Math.random()*2) + "px";
+  e.style.opacity = Math.random()*0.6;
+  bgScene.appendChild(e);
+}
+
+// ─── SEARCH ──────────────────────────────────────────────
+
+const searchInput = document.getElementById("search");
+const resultsDiv  = document.getElementById("search-results");
+
+searchInput.addEventListener("input", function() {
+  const term = this.value.trim().toLowerCase();
+  resultsDiv.innerHTML = "";
+  if(!term) return;
+
+  // collect matches grouped by game
+  const matches = []; // [{gameName, boss}]
+  gameOrder.forEach(key => {
+    const game = games[key];
+    game.sections.forEach(s => {
+      s.bosses.forEach(b => {
+        if(b.name.toLowerCase().includes(term)) {
+          matches.push({ gameName: game.name, boss: b });
+        }
+      });
+    });
+  });
+
+  if(matches.length === 0) return;
+
+  const hdr = document.createElement("div");
+  hdr.className = "search-result-header";
+  hdr.textContent = `${matches.length} Treffer für „${this.value}"`;
+  resultsDiv.appendChild(hdr);
+
+  matches.forEach(m => {
+    const group = document.createElement("div");
+    group.className = "search-result-group";
+
+    const gameLabel = document.createElement("div");
+    gameLabel.className = "search-result-game";
+    gameLabel.textContent = m.gameName;
+    group.appendChild(gameLabel);
+
+    group.appendChild(makeBossRow(m.boss, m.gameName));
+    resultsDiv.appendChild(group);
+  });
+});
+
+// ─── PARALLAX BG ─────────────────────────────────────────
+
+document.addEventListener("mousemove", e => {
+  const mx = (e.clientX / window.innerWidth - 0.5) * 2;
+  const my = (e.clientY / window.innerHeight - 0.5) * 2;
+  document.querySelectorAll(".bg-rune").forEach((r, i) => {
+    const depth = (i + 1) * 8;
+    r.style.marginLeft = mx * depth + "px";
+    r.style.marginTop  = my * depth + "px";
+  });
+  document.querySelector(".bg-beam").style.left = (50 + mx * 3) + "%";
+});
+
+</script>
+</body>
+</html>
