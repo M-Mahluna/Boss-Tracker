@@ -1842,8 +1842,88 @@ eldenring: {
         {name:"Slave Knight Gael",completed:true,deaths:1,clip:""}
       ]}
     ]
+  },
+
+  nightmaremod: {
+    name: "Elden Ring: Nightmare Mod",
+    status: "aktuell",
+    cover: "covers/nightmaremod.jpg",
+    deaths: 0,
+    sections: [
+      {
+        name: "Bosse",
+        bosses: [
+          {name:"Magma Wyrm Theodoor", completed:false},
+          {name:"Night's Cav x3", completed:false},
+          {name:"Margit the Tainted", completed:false},
+          {name:"Starscourge Radahn x3", completed:false},
+          {name:"Mr. Wins Games", completed:false},
+          {name:"Magma Wyrm Radahn", completed:false},
+          {name:"Royal \"Gary\" Garris", completed:false},
+          {name:"Death Rite Bird + Friend 1 and 2", completed:false},
+          {name:"Senessax/Placidusax, Queen of the Full Moon", completed:false},
+          {name:"Backstep Queen Dancer of Ranah", completed:false},
+          {name:"Ladder, Lobster, Crab", completed:false},
+          {name:"Borealis w/ Lobters", completed:false},
+          {name:"Crucible Knight Devonia/Siluria/Ordovis", completed:false},
+          {name:"Dancing Lion Champion of the Mines", completed:false},
+          {name:"Fortissax of the Briar", completed:false},
+          {name:"Red Bear / Solitary Confinement / Ben Dover, Mike Hawk, Hornsent", completed:false},
+          {name:"Lamenter, Knight of the Haligtree", completed:false},
+          {name:"Metyr The Unalloyed / Kindred of Rot, the Black Blade x2", completed:false},
+          {name:"Miranda, the All-Knowing", completed:false},
+          {name:"Demi-Human Vanguard x2", completed:false},
+          {name:"Gideon Ofnir the Knower", completed:false},
+          {name:"Death Rite Bird", completed:false},
+          {name:"Miquella's Victims", completed:false},
+          {name:"Commander O'Neil/Gauis/Nail", completed:false},
+          {name:"Astel, Naturalborn of the Void", completed:false},
+          {name:"Lukewarm Fire Giant", completed:false},
+          {name:"Omenkiller", completed:false},
+          {name:"Valorant Garg x2", completed:false},
+          {name:"Helios / Nexus", completed:false},
+          {name:"Night's Cavalries of the Golden Order / Shura", completed:false},
+          {name:"Esgar w/ Bleed Birds", completed:false},
+          {name:"Tired Guy / Sleepy Boi", completed:false},
+          {name:"Ghostflame Marigga", completed:false},
+          {name:"Ancient Gargoyle x2", completed:false},
+          {name:"Putrid Crystalian(Staff/Ringblade/Spear)", completed:false},
+          {name:"Jagged Peak Fallingstar", completed:false},
+          {name:"Jagged Peak Tree Sentinel", completed:false},
+          {name:"Nobody", completed:false},
+          {name:"Rellana of Ebeishaya", completed:false},
+          {name:"Golden Mimic Tear", completed:false},
+          {name:"99% Sealed Cambria", completed:false},
+          {name:"Godfrey the Great Red Bear", completed:false},
+          {name:"Black Knight Rykard", completed:false},
+          {name:"Ghostflame Jori", completed:false},
+          {name:"TREX MAN", completed:false},
+          {name:"Ancient Dragon-Man Sentinel", completed:false},
+          {name:"Tree Sentinel 2", completed:false},
+          {name:"Fallingstar Guardian Golem", completed:false},
+          {name:"The Rumbling", completed:false},
+          {name:"Mad Pumpkin Head / Runbear / Wormface und Co", completed:false},
+          {name:"Tree-o Spirit / Scadutree-o / Tree-o Avatar", completed:false},
+          {name:"Black Knight Hoarah Loux", completed:false},
+          {name:"Abductor Virgin(Wheel/Swinging Sickle), Elder Inquisitor", completed:false},
+          {name:"Godefroy / Godrick", completed:false},
+          {name:"Rick, Lord of Frenzied Flame", completed:false},
+          {name:"Ghostflame Dragon", completed:false},
+          {name:"Chief Bloodfiend / Commander Gauis / Golden Hippo", completed:false},
+          {name:"Shura's Nightmare x3", completed:false},
+          {name:"Dancer of Ranah", completed:false},
+          {name:"Death Rite Adan", completed:false},
+          {name:"Chris' Dreams / Chris Hopes / Bluehood's GOATFrey", completed:false},
+          {name:"Corrupted Romina", completed:false},
+          {name:"Maliketh x2", completed:false},
+          {name:"Bayle the Scaleless", completed:false},
+          {name:"Promised Consort Malenia", completed:false}
+        ]
+      }
+    ]
   }
 };
+  
 
 // ─── HELPERS ─────────────────────────────────────────────
 
@@ -2153,7 +2233,7 @@ function showGame(game) {
 
 // ─── INIT ────────────────────────────────────────────────
 
-const gameOrder = ["silksong","sekiro","liesofp","hollowknight","eldenring","bloodborne","darksouls1","darksouls2","darksouls3"];
+const gameOrder = ["nightmaremod","silksong","sekiro","liesofp","hollowknight","eldenring","bloodborne","darksouls1","darksouls2","darksouls3"];
 gameOrder.forEach(k => createGame(k));
 
 // Hinweis, wenn kein Spiel den Status "aktuell" hat
