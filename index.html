@@ -1848,7 +1848,7 @@ eldenring: {
     name: "Elden Ring: Nightmare Mod",
     status: "aktuell",
     cover: "covers/nightmaremod.jpg",
-    deaths: 0,
+    deaths: 1013,
     sections: [
       {
         name: "Bosse",
@@ -1887,7 +1887,6 @@ eldenring: {
           {name:"Tired Guy / Sleepy Boi", completed:false},
           {name:"Ghostflame Marigga", completed:false},
           {name:"Ancient Gargoyle x2", completed:false},
-          {name:"Putrid Crystalian(Staff/Ringblade/Spear)", completed:false},
           {name:"Jagged Peak Fallingstar", completed:false},
           {name:"Jagged Peak Tree Sentinel", completed:false},
           {name:"Nobody", completed:false},
@@ -2239,7 +2238,7 @@ gameOrder.forEach(k => createGame(k));
 // Hinweis, wenn kein Spiel den Status "aktuell" hat
 const currentBox = document.getElementById("current-games");
 if(!currentBox.children.length) {
-  currentBox.innerHTML = '<div class="current-empty">Aktuell wird Elden Ring Nightmare gespielt</div>';
+  currentBox.innerHTML = '<div class="current-empty">Aktuell wird kein Spiel gespielt</div>';
 }
 
 // Global stat
